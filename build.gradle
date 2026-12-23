@@ -7,9 +7,9 @@ android {
     compileSdk 34
     sourceSets {
         main {
-            manifest.srcFile '../AndroidManifest.xml'
-            java.srcDirs = ['../']
-            res.srcDirs = ['../res']
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['.']
+            res.srcDirs = ['res']
         }
     }
     defaultConfig {
