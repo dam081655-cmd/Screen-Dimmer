@@ -1,0 +1,21 @@
+name: Build APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-linux-android
+      - run: cargo install cargo-apk --version 0.10.0 --locked
+      - run: ANDROID_NDK_ROOT="$ANDROID_NDK_LATEST_HOME" cargo apk build --lib
+      - name: Upload ke Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v${{ github.run_number }}"
+          target/debug/apk/ScreenDimmer.apk
+          --title "Screen Dimmer v${{ github.run_number }}"
+          --notes "Build otomatis"
+          --target "${{ github.sha }}"
