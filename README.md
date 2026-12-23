@@ -34,7 +34,16 @@ Aplikasi menempelkan lapisan hitam transparan di atas layar. Lapisan ini tidak b
 ├── Cargo.toml                  konfigurasi dan izin aplikasi
 ├── README.md
 ├── .github/workflows/build.yml build otomatis
-├── res/drawable/ic_launcher.png
+├── build.gradle                konfigurasi plugin Gradle
+├── settings.gradle
+├── app/
+│   ├── build.gradle
+│   └── src/main/
+│       ├── AndroidManifest.xml
+│       ├── java/com/screendimmer/
+│       │   ├── MainActivity.kt
+│       │   └── DimService.kt
+│       └── res/drawable/ic_launcher.png
 └── src/
     ├── lib.rs                  tampilan dan tutorial
     └── system.rs               overlay, izin, notifikasi, timer

@@ -1,40 +1,4 @@
 plugins {
-    id 'com.android.application' version '8.5.2'
-    id 'org.jetbrains.kotlin.android' version '1.9.24'
-}
-android {
-    namespace 'com.screendimmer'
-    compileSdk 34
-    sourceSets {
-        main {
-            manifest.srcFile 'AndroidManifest.xml'
-            java.srcDirs = ['.']
-            res.srcDirs = ['res']
-        }
-    }
-    defaultConfig {
-        applicationId 'com.screendimmer'
-        minSdk 26
-        targetSdk 34
-        // lebih tinggi dari APK Rust lama supaya bisa ditimpa
-        versionCode 20000000 + (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
-        versionName '2.0'
-    }
-    def keystoreFile = System.getenv("KEYSTORE_FILE")
-    if (keystoreFile) {
-        def keystore = file(keystoreFile)
-        if (keystore.exists()) {
-            signingConfigs {
-                release {
-                    storeFile keystore
-                    storePassword System.getenv("KEYSTORE_PASSWORD")
-                    keyAlias 'screendimmer'
-                    keyPassword System.getenv("KEYSTORE_PASSWORD")
-                }
-            }
-            buildTypes { release { signingConfig signingConfigs.release } }
-        }
-    }
-    compileOptions { sourceCompatibility 17; targetCompatibility 17 }
-    kotlinOptions { jvmTarget = '17' }
+    id 'com.android.application' version '8.5.2' apply false
+    id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
 }
