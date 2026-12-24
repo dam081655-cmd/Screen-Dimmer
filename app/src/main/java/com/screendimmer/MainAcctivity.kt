@@ -128,7 +128,7 @@ class MainActivity : Activity() {
         }
         val left = column()
         var col = column()
-        fun add(v: View, h: Int) = col.addView(v, LinearLayout.LayoutParams(-1, dp(h)).apply { topMargin = dp(12) })
+        fun add(v: View, h: Int) = col.addView(v, LinearLayout.LayoutParams(-1, dp(h)).apply { topMargin = dp(8) })
 
         val head = LinearLayout(this)
         head.addView(text("Screen Dimmer", 22f).apply {
@@ -142,11 +142,11 @@ class MainActivity : Activity() {
         add(head, 48)
 
         ring = Ring(this)
-        add(ring, 200)
+        add(ring, 170)
         status = text("", 13f).apply {
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         }
-        add(status, 36)
+        add(status, 30)
         // bagian kiri selesai, sisanya masuk kolom kanan
         left.also { l -> while (col.childCount > 0) col.getChildAt(0).let { col.removeView(it); l.addView(it) } }
 
@@ -162,7 +162,7 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(s: SeekBar) { done(0) }
             })
         }
-        add(seek, 56)
+        add(seek, 48)
 
         val row = LinearLayout(this)
         for ((icon, name, v) in listOf(Triple("moon", "Malam", 25), Triple("book", "Baca", 50), Triple("sun", "Terang", 100))) {
@@ -174,25 +174,30 @@ class MainActivity : Activity() {
             presets.add(p to v)
             row.addView(p, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
         }
-        add(row, 56)
+        add(row, 48)
 
         warmBtn = button("") {
             warm = !warm; done(2); apply(); note(if (warm) "Filter hangat nyala" else "Filter hangat mati")
         }
-        add(warmBtn, 58)
         timerBtn = button("") {
             timer = (timer + 1) % timers.size; refresh(); apply(); note(timerText())
         }
-        add(timerBtn, 58)
+        // filter dan timer sejajar supaya muat di layar landscape
+        val extra = LinearLayout(this)
+        for (b in listOf(warmBtn, timerBtn)) {
+            b.textSize = 13f
+            extra.addView(b, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+        }
+        add(extra, 50)
         powerBtn = button("") { power() }.apply { typeface = Typeface.DEFAULT_BOLD; textSize = 18f }
         powerBtn.setOnLongClickListener { plain = true; power(); true }
-        add(powerBtn, 60)
+        add(powerBtn, 52)
 
-        tipView = text("", 14f, 0xFF171444.toInt()).apply {
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+        tipView = text("", 12.5f, 0xFF171444.toInt()).apply {
+            setPadding(dp(12), dp(6), dp(12), dp(6))
             setOnClickListener { step = tips.size; refresh(); save() }
         }
-        add(tipView, 96)
+        add(tipView, 80)
         targets = listOf(seek, row, warmBtn, powerBtn)
 
         banner = text("", 14f, 0xFF171444.toInt()).apply {
