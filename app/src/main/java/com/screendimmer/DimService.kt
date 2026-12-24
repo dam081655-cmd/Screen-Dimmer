@@ -17,15 +17,23 @@ class DimService : Service() {
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
         if (i == null || i.action == "STOP") { stopSelf(); return START_NOT_STICKY }
+        if (i.action == "PAUSE") {
+            shade?.visibility = View.INVISIBLE
+            handler.postDelayed({ shade?.visibility = View.VISIBLE }, 8000)
+            return START_NOT_STICKY
+        }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("dim", "Screen Dimmer", NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(this, 0,
             Intent(this, DimService::class.java).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE)
+        val pause = PendingIntent.getService(this, 1,
+            Intent(this, DimService::class.java).setAction("PAUSE"), PendingIntent.FLAG_IMMUTABLE)
         startForeground(1, Notification.Builder(this, "dim")
             .setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("Screen Dimmer aktif")
             .setContentText("Ketuk untuk mematikan")
             .setContentIntent(stop)
+            .addAction(Notification.Action.Builder(null, "Jeda 8 detik (screenshot)", pause).build())
             .build())
 
         val level = i.getIntExtra("level", 65)
@@ -59,9 +67,13 @@ class DimService : Service() {
         shade = view
         running = true
 
-        handler.removeCallbacksAndMessages(null)
-        val minutes = i.getIntExtra("minutes", 0)
-        if (minutes > 0) handler.postDelayed({ stopSelf() }, minutes * 60_000L)
+        // timer tidak diulang kalau cuma kembali membuka aplikasi
+        if (!i.getBooleanExtra("keep", false)) {
+            handler.removeCallbacksAndMessages(null)
+            view.visibility = View.VISIBLE
+            val minutes = i.getIntExtra("minutes", 0)
+            if (minutes > 0) handler.postDelayed({ stopSelf() }, minutes * 60_000L)
+        }
         return START_NOT_STICKY
     }
 

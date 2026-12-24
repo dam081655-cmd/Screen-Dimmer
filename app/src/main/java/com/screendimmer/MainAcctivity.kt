@@ -1,6 +1,10 @@
 package com.screendimmer
 
+import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
+import android.content.res.ColorStateList
+import android.graphics.drawable.RippleDrawable
+import android.view.animation.OvershootInterpolator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -8,6 +12,9 @@ import android.graphics.*
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.*
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ImageSpan
 import android.provider.Settings
 import android.view.*
 import android.widget.*
@@ -31,6 +38,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("s", Context.MODE_PRIVATE) }
 
     private lateinit var ring: Ring
+    private lateinit var status: TextView
     private lateinit var seek: SeekBar
     private lateinit var warmBtn: TextView
     private lateinit var timerBtn: TextView
@@ -57,12 +65,15 @@ class MainActivity : Activity() {
         setColor(color); cornerRadius = dp(radius).toFloat()
     }
 
+    private fun pill(color: Int, radius: Int = 18) = RippleDrawable(
+        ColorStateList.valueOf(0x55FFB347), shape(color, radius).apply { setStroke(dp(1), 0x33FFFFFF) }, null)
+
     private fun text(s: String, size: Float, color: Int = fg) = TextView(this).apply {
         text = s; textSize = size; setTextColor(color); gravity = Gravity.CENTER
     }
 
     private fun button(s: String, tap: () -> Unit) = text(s, 15f).apply {
-        background = shape(card)
+        background = pill(card)
         setOnClickListener {
             animate().scaleX(.95f).scaleY(.95f).setDuration(80).withEndAction {
                 animate().scaleX(1f).scaleY(1f).duration = 80
@@ -101,7 +112,17 @@ class MainActivity : Activity() {
 
     private fun build() {
         presets.clear()
-        val root = FrameLayout(this).apply { background = backdrop() }
+        val moving = backdrop()
+        val root = FrameLayout(this).apply { background = moving }
+        glow?.cancel()
+        val from = if (dark) 0xFF2B1F66.toInt() else 0xFFF7F6FF.toInt()
+        val to = if (dark) 0xFF4A2468.toInt() else 0xFFFFEFD8.toInt()
+        val end = if (dark) 0xFF0B1030.toInt() else 0xFFE6E2FA.toInt()
+        glow = ValueAnimator.ofObject(ArgbEvaluator(), from, to).apply {
+            duration = 5000; repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { moving.colors = intArrayOf(it.animatedValue as Int, end) }
+            start()
+        }
         fun column() = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(16))
         }
@@ -113,15 +134,19 @@ class MainActivity : Activity() {
         head.addView(text("Screen Dimmer", 22f).apply {
             gravity = Gravity.CENTER_VERTICAL; typeface = Typeface.DEFAULT_BOLD
         }, LinearLayout.LayoutParams(0, -1, 1f))
-        head.addView(button(if (dark) "☾" else "☀") {
+        head.addView(button("") {
             dark = !dark; save(); build(); note(if (dark) "Tema gelap aktif" else "Tema terang aktif")
-        }.apply { textSize = 22f; setTextColor(orange) }, dp(48), dp(48))
+        }.apply { text = label(if (dark) "moon" else "sun", "", orange) }, dp(48), dp(48))
         head.addView(button("?") { step = 0; refresh() },
             LinearLayout.LayoutParams(dp(48), dp(48)).apply { leftMargin = dp(8) })
         add(head, 48)
 
         ring = Ring(this)
-        add(ring, 210)
+        add(ring, 200)
+        status = text("", 13f).apply {
+            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
+        add(status, 36)
         // bagian kiri selesai, sisanya masuk kolom kanan
         left.also { l -> while (col.childCount > 0) col.getChildAt(0).let { col.removeView(it); l.addView(it) } }
 
@@ -140,11 +165,12 @@ class MainActivity : Activity() {
         add(seek, 56)
 
         val row = LinearLayout(this)
-        for ((name, v) in listOf("Malam" to 25, "Baca" to 50, "Terang" to 100)) {
+        for ((icon, name, v) in listOf(Triple("moon", "Malam", 25), Triple("book", "Baca", 50), Triple("sun", "Terang", 100))) {
             val p = button(name) {
                 level = v; seek.progress = v; ring.show(v, true)
                 done(1); apply(); note("Preset $name dipakai")
             }
+            p.text = label(icon, name, orange)
             presets.add(p to v)
             row.addView(p, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
         }
@@ -159,6 +185,7 @@ class MainActivity : Activity() {
         }
         add(timerBtn, 58)
         powerBtn = button("") { power() }.apply { typeface = Typeface.DEFAULT_BOLD; textSize = 18f }
+        powerBtn.setOnLongClickListener { plain = true; power(); true }
         add(powerBtn, 60)
 
         tipView = text("", 14f, 0xFF171444.toInt()).apply {
@@ -182,20 +209,39 @@ class MainActivity : Activity() {
             alpha = 0f; translationY = dp(24).toFloat()
             animate().alpha(1f).translationY(0f).setStartDelay(i * 60L).duration = 300
         }
+        for (i in 0 until left.childCount) left.getChildAt(i).apply {
+            alpha = 0f; scaleX = .8f; scaleY = .8f
+            animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(i * 90L).setDuration(450)
+                .setInterpolator(OvershootInterpolator())
+        }
         ring.show(level, true)
         refresh()
+    }
+
+    private var glow: ValueAnimator? = null
+
+    override fun onDestroy() { glow?.cancel(); super.onDestroy() }
+
+    private fun label(kind: String, s: String, color: Int): CharSequence {
+        val out = SpannableString(if (s.isEmpty()) " " else "   $s")
+        out.setSpan(ImageSpan(Icon(kind, color, dp(20)), ImageSpan.ALIGN_BOTTOM), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return out
     }
 
     private fun timerText() = if (timer == 0) "Timer: Mati" else "Timer: ${timers[timer]} menit"
 
     private fun refresh() {
         if (!::powerBtn.isInitialized) return
-        warmBtn.text = "Filter hangat: " + if (warm) "Nyala" else "Mati"
-        timerBtn.text = timerText()
-        powerBtn.text = if (DimService.running) "Matikan" else "Nyalakan"
-        powerBtn.background = shape(orange, 20); powerBtn.setTextColor(0xFF171444.toInt())
+        warmBtn.text = label("flame", "Filter hangat: " + if (warm) "Nyala" else "Mati", if (warm) orange else fg)
+        timerBtn.text = label("clock", timerText(), fg)
+        val full = DimAccess.instance != null
+        status.text = label("dot", if (full) "Layar penuh aktif" else "Layar penuh belum aktif (ketuk)",
+            if (full) 0xFF4CD787.toInt() else orange)
+        status.setTextColor(if (full) 0xFF4CD787.toInt() else orange)
+        powerBtn.text = label("power", if (DimService.running) "Matikan" else "Nyalakan", 0xFF171444.toInt())
+        powerBtn.background = pill(orange, 30); powerBtn.setTextColor(0xFF171444.toInt())
         for ((v, value) in presets) {
-            v.background = shape(if (level == value) 0xFF5A45C9.toInt() else card)
+            v.background = pill(if (level == value) 0xFF5A45C9.toInt() else card)
             v.setTextColor(if (level == value) Color.WHITE else fg)
         }
         // sorot tombol yang sedang diajarkan
@@ -228,18 +274,21 @@ class MainActivity : Activity() {
 
     private fun apply() { save(); refresh(); if (DimService.running) startForegroundService(intent()) }
 
-    private var askedAccess = false
+    private var plain = false
+
+    private fun askAccess() {
+        note("Aktifkan 'Screen Dimmer layar penuh'. Tahan tombol untuk mode biasa")
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
 
     private fun power() {
         if (DimService.running) {
             stopService(intent()); DimService.running = false; refresh(); note("Screen Dimmer dimatikan")
-        } else if (!Settings.canDrawOverlays(this)) {
+        } else if (DimAccess.instance == null && !plain) {
+            askAccess()
+        } else if (DimAccess.instance == null && !Settings.canDrawOverlays(this)) {
             note("Izinkan, lalu ketuk Nyalakan lagi")
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-        } else if (DimAccess.instance == null && !askedAccess) {
-            askedAccess = true
-            note("Aktifkan 'Screen Dimmer layar penuh', atau ketuk lagi untuk mode biasa")
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         } else {
             DimService.running = true
             startForegroundService(intent())
@@ -253,7 +302,10 @@ class MainActivity : Activity() {
         if (focus) window.decorView.systemUiVisibility = 5894 // sembunyikan status dan navigasi
     }
 
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() {
+        super.onResume(); refresh()
+        if (DimService.running) startForegroundService(intent().putExtra("keep", true))
+    }
 
     inner class Ring(c: Context) : View(c) {
         private var value = 10f
@@ -278,8 +330,13 @@ class MainActivity : Activity() {
             p.style = Paint.Style.STROKE; p.strokeWidth = dp(16).toFloat(); p.strokeCap = Paint.Cap.ROUND
             p.color = if (dark) 0xFF322B68.toInt() else 0xFFD9D6F0.toInt()
             c.drawOval(box, p)
+            val beat = if (DimService.running) (Math.sin(SystemClock.uptimeMillis() / 350.0) + 1).toFloat() else 0f
             p.color = orange
+            p.shader = SweepGradient(x, y, intArrayOf(0xFFFF7A45.toInt(), 0xFFFFE27A.toInt(), 0xFFFF7A45.toInt()), null)
+            p.setShadowLayer(dp(8) + beat * dp(5), 0f, 0f, orange)
             c.drawArc(box, -90f, value * 3.6f, false, p)
+            p.shader = null; p.clearShadowLayer()
+            if (DimService.running) postInvalidateDelayed(33)
             p.style = Paint.Style.FILL; p.color = fg; p.textAlign = Paint.Align.CENTER
             p.textSize = dp(46).toFloat()
             c.drawText("${value.toInt()}%", x, y + dp(16), p)
