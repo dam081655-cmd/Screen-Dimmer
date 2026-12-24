@@ -14,13 +14,7 @@ jobs:
       - name: Siapkan key signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
-          else
-            rm -f "$RUNNER_TEMP/release.p12"
-          fi
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
       - name: Build APK release
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/release.p12
@@ -30,7 +24,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK=$(find app/build/outputs/apk/release -name '*.apk' -print -quit)
-          test -n "$APK"
-          cp "$APK" ScreenDimmer.apk
+          cp app/build/outputs/apk/release/app-release.apk ScreenDimmer.apk
           gh release create "v${{ github.run_number }}" ScreenDimmer.apk --title "Screen Dimmer v${{ github.run_number }}" --notes "Build otomatis" --target "${{ github.sha }}"

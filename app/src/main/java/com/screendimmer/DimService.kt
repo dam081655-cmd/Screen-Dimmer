@@ -12,6 +12,7 @@ import android.view.WindowManager.LayoutParams
 class DimService : Service() {
     companion object { var running = false }
     private var shade: View? = null
+    private var manager: WindowManager? = null
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
@@ -32,15 +33,27 @@ class DimService : Service() {
         val tint = if (i.getBooleanExtra("warm", false)) 0.18f else 0f
         val a = 1 - (1 - dim) * (1 - tint)
         val k = if (a > 0) tint / a else 0f
-        val lp = LayoutParams(-1, -1, LayoutParams.TYPE_APPLICATION_OVERLAY,
+        // ukuran dilebihkan supaya tetap penuh saat layar diputar
+        val access = DimAccess.instance
+        val m = resources.displayMetrics
+        val side = maxOf(m.widthPixels, m.heightPixels) * 2
+        val lp = LayoutParams(side, side,
+            if (access != null) LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else LayoutParams.TYPE_APPLICATION_OVERLAY,
             LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_NOT_TOUCHABLE or
                 LayoutParams.FLAG_LAYOUT_IN_SCREEN or LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT)
         lp.alpha = 0.8f
+        lp.gravity = android.view.Gravity.CENTER
+        if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode =
+            LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        if (Build.VERSION.SDK_INT >= 30) lp.fitInsetsTypes = 0
         if (level == 100) lp.screenBrightness = 1f
 
-        val wm = getSystemService(WindowManager::class.java)
-        val view = shade ?: View(this)
+        val wm = (access ?: this).getSystemService(WindowManager::class.java)
+        // kalau mode berganti, buat ulang lapisannya
+        if (shade != null && manager !== wm) { remove(); shade = null }
+        manager = wm
+        val view = shade ?: View(access ?: this)
         view.setBackgroundColor(Color.argb((a * 255).toInt(), (255 * k).toInt(), (140 * k).toInt(), 0))
         if (shade == null) wm.addView(view, lp) else wm.updateViewLayout(view, lp)
         shade = view
@@ -54,9 +67,13 @@ class DimService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        shade?.let { getSystemService(WindowManager::class.java).removeView(it) }
+        remove()
         shade = null
         running = false
+    }
+
+    private fun remove() {
+        shade?.let { runCatching { manager?.removeView(it) } }
     }
 
     override fun onBind(i: Intent?): IBinder? = null
