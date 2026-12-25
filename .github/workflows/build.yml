@@ -9,13 +9,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Buat layout notifikasi
         run: |
-          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/layout app/src/main/res/drawable
           cat > app/src/main/res/layout/notif_small.xml <<'EOF'
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
               android:gravity="center_vertical"
               android:padding="4dp"
-              android:background="#4A2466">
-          <ImageView android:layout_width="40dp" android:layout_height="40dp"
+              android:background="@drawable/bg_panel">
+          <ImageView android:layout_width="36dp" android:layout_height="36dp"
               android:id="@+id/minus"/>
           <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
               android:layout_weight="1"
@@ -25,7 +25,8 @@ jobs:
           <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
               android:id="@+id/title"
               android:textColor="#FFFFFF"
-              android:textSize="11sp"/>
+              android:textSize="11sp"
+              android:maxLines="1"/>
           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
           <ImageView android:layout_width="0dp" android:layout_height="24dp"
               android:id="@+id/s1"
@@ -69,30 +70,32 @@ jobs:
               android:scaleType="fitXY"/>
           </LinearLayout>
           </LinearLayout>
-          <ImageView android:layout_width="40dp" android:layout_height="40dp"
+          <ImageView android:layout_width="36dp" android:layout_height="36dp"
               android:id="@+id/plus"/>
           </LinearLayout>
           EOF
           cat > app/src/main/res/layout/notif_big.xml <<'EOF'
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
               android:orientation="vertical"
-              android:padding="10dp"
-              android:background="#4A2466">
+              android:padding="8dp"
+              android:background="@drawable/bg_panel">
           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
               android:gravity="center_vertical">
-          <ImageView android:layout_width="28dp" android:layout_height="28dp"
-              android:id="@+id/logo"/>
-          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-              android:id="@+id/title"
-              android:textColor="#FFFFFF"
-              android:textSize="16sp"
-              android:paddingStart="8dp"
-              android:textStyle="bold"/>
+          <ImageView android:layout_width="0dp" android:layout_height="48dp"
+              android:id="@+id/banner"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="40dp" android:layout_height="40dp"
+              android:id="@+id/pause"
+              android:layout_marginStart="6dp"/>
+          <ImageView android:layout_width="40dp" android:layout_height="40dp"
+              android:id="@+id/off"
+              android:layout_marginStart="6dp"/>
           </LinearLayout>
           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
               android:layout_marginTop="8dp"
               android:gravity="center_vertical">
-          <ImageView android:layout_width="40dp" android:layout_height="40dp"
+          <ImageView android:layout_width="36dp" android:layout_height="36dp"
               android:id="@+id/minus"/>
           <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
               android:layout_weight="1"
@@ -142,7 +145,7 @@ jobs:
               android:scaleType="fitXY"/>
           </LinearLayout>
           </LinearLayout>
-          <ImageView android:layout_width="40dp" android:layout_height="40dp"
+          <ImageView android:layout_width="36dp" android:layout_height="36dp"
               android:id="@+id/plus"/>
           </LinearLayout>
           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -172,18 +175,70 @@ jobs:
           <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
               android:layout_marginTop="8dp"
               android:gravity="center_vertical">
-          <ImageView android:layout_width="0dp" android:layout_height="36dp"
-              android:id="@+id/pause"
+          <ImageView android:layout_width="30dp" android:layout_height="30dp"
+              android:id="@+id/flame"/>
+          <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
               android:layout_weight="1"
-              android:layout_marginStart="3dp"
-              android:layout_marginEnd="3dp"/>
-          <ImageView android:layout_width="0dp" android:layout_height="36dp"
-              android:id="@+id/off"
+              android:orientation="vertical"
+              android:layout_marginStart="8dp"
+              android:layout_marginEnd="8dp">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+          <ImageView android:layout_width="0dp" android:layout_height="28dp"
+              android:id="@+id/w1"
               android:layout_weight="1"
-              android:layout_marginStart="3dp"
-              android:layout_marginEnd="3dp"/>
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="28dp"
+              android:id="@+id/w2"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="28dp"
+              android:id="@+id/w3"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="28dp"
+              android:id="@+id/w4"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="28dp"
+              android:id="@+id/w5"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="28dp"
+              android:id="@+id/w6"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="28dp"
+              android:id="@+id/w7"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="28dp"
+              android:id="@+id/w8"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="28dp"
+              android:id="@+id/w9"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="28dp"
+              android:id="@+id/w10"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
           </LinearLayout>
           </LinearLayout>
+          <TextView android:layout_width="36dp" android:layout_height="wrap_content"
+              android:id="@+id/wtext"
+              android:textColor="#FFFFFF"
+              android:textSize="11sp"
+              android:gravity="end"/>
+          </LinearLayout>
+          </LinearLayout>
+          EOF
+          cat > app/src/main/res/drawable/bg_panel.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <gradient android:angle="315" android:startColor="#2A1A56" android:centerColor="#5E2A68" android:endColor="#A8405F"/>
+              <corners android:radius="22dp"/>
+              <stroke android:width="1dp" android:color="#40FFFFFF"/>
+          </shape>
           EOF
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }

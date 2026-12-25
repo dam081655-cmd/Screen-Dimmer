@@ -19,6 +19,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.*
+import kotlin.math.roundToInt
 
 class MainActivity : Activity() {
     private val bg = 0xFF150E26.toInt()
@@ -30,6 +31,8 @@ class MainActivity : Activity() {
     private var level = 65
     private var warm = false
     private var timer = 0
+    private var warmth = 40
+    private lateinit var warmBar: WarmBar
     private var plain = false
     private val timers = intArrayOf(0, 15, 30, 60)
     private val prefs by lazy { getSharedPreferences("s", MODE_PRIVATE) }
@@ -46,6 +49,7 @@ class MainActivity : Activity() {
         level = prefs.getInt("level", 65)
         warm = prefs.getBoolean("warm", false)
         timer = prefs.getInt("timer", 0)
+        warmth = prefs.getInt("warmth", 40)
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
@@ -82,7 +86,7 @@ class MainActivity : Activity() {
     }
 
     private fun build() {
-        sky = Sky(this, { level }, { warm }) { level = it; apply() }
+        sky = Sky(this, { level }, { false }) { level = it; apply() }
         status = text("", 12f).apply {
             setPadding(dp(14), dp(7), dp(14), dp(7))
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -101,7 +105,8 @@ class MainActivity : Activity() {
             b.setPadding(0, dp(12), 0, dp(10))
             presets.add(Triple(b, icon, v))
         }
-        warmBtn = tile("") { warm = !warm; apply() }
+        warmBtn = tile("") { changeWarm(if (warm) 0 else maxOf(warmth, 20)) }
+        warmBar = WarmBar(this, { if (warm) warmth else 0 }) { changeWarm(it) }
         timerBtn = tile("") { timer = (timer + 1) % timers.size; apply() }
         for (b in listOf(warmBtn, timerBtn)) b.setPadding(dp(16), 0, dp(8), 0)
         powerBtn = tile("") { plain = false; power() }.apply {
@@ -111,11 +116,12 @@ class MainActivity : Activity() {
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
-            fun add(v: View, h: Int) = addView(v, LinearLayout.LayoutParams(-1, h).apply { topMargin = dp(12) })
+            fun add(v: View, h: Int) = addView(v, LinearLayout.LayoutParams(-1, h).apply { topMargin = dp(10) })
             add(header, -2)
-            add(row(presets.map { it.first }), dp(78))
-            add(row(listOf(warmBtn, timerBtn)), dp(64))
-            add(powerBtn, dp(60))
+            add(row(presets.map { it.first }), dp(70))
+            add(row(listOf(warmBtn, timerBtn)), dp(58))
+            add(warmBar, dp(46))
+            add(powerBtn, dp(52))
         }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(controls) }
 
@@ -138,6 +144,11 @@ class MainActivity : Activity() {
     private fun refresh() {
         if (!::powerBtn.isInitialized) return
         sky.invalidate()
+        warmBar.invalidate()
+        sky.foreground = GradientDrawable().apply {
+            cornerRadius = dp(28).toFloat()
+            setColor((((if (warm) warmth else 0) * 1.1f).toInt() shl 24) or 0xFF931F)
+        }
 
         val full = DimAccess.instance != null
         val tone = if (full) 0xFF5EE0A0.toInt() else amber
@@ -151,7 +162,7 @@ class MainActivity : Activity() {
             b.setTextColor(if (on) bg else ink)
             b.setCompoundDrawables(null, Icon(icon, if (on) bg else amber, dp(24)), null, null)
         }
-        toggle(warmBtn, "flame", "Filter hangat", if (warm) "Nyala" else "Mati", warm)
+        toggle(warmBtn, "flame", "Filter hangat", if (warm) "$warmth%" else "Mati", warm)
         toggle(timerBtn, "clock", "Timer", if (timer == 0) "Mati" else "${timers[timer]} menit", timer != 0)
 
         val on = DimService.running
@@ -164,7 +175,7 @@ class MainActivity : Activity() {
     }
 
     private fun save() = prefs.edit().putInt("level", level)
-        .putBoolean("warm", warm).putInt("timer", timer).apply()
+        .putBoolean("warm", warm).putInt("warmth", warmth).putInt("timer", timer).apply()
 
     private fun service() = Intent(this, DimService::class.java)
         .putExtra("level", level).putExtra("warm", warm).putExtra("minutes", timers[timer])
@@ -172,6 +183,13 @@ class MainActivity : Activity() {
     private fun apply() {
         save(); refresh()
         if (DimService.running) startForegroundService(service())
+    }
+
+    private fun changeWarm(v: Int) {
+        if (v > 0) warmth = v
+        warm = v > 0
+        save(); refresh()
+        if (DimService.running) startForegroundService(service().putExtra("keep", true))
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
@@ -196,6 +214,8 @@ class MainActivity : Activity() {
 
     private fun sync() {
         level = prefs.getInt("level", 65)
+        warm = prefs.getBoolean("warm", false)
+        warmth = prefs.getInt("warmth", 40)
         refresh()
     }
 
@@ -211,5 +231,55 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume(); sync()
         if (DimService.running) startForegroundService(service().putExtra("keep", true))
+    }
+}
+
+// slider kekuatan filter hangat, 0 = mati
+class WarmBar(context: Context, private val value: () -> Int,
+              private val change: (Int) -> Unit) : View(context) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val d = resources.displayMetrics.density
+    private var touching = false
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val v = value()
+        val mid = h / 2
+        val x = mid + (w - h) * v / 100f
+        p.shader = null
+        p.color = 0x22FFFFFF
+        canvas.drawRoundRect(0f, h * 0.1f, w, h * 0.9f, h, h, p)
+        if (v > 0) {
+            p.color = Color.BLACK
+            p.shader = LinearGradient(0f, 0f, w, 0f,
+                0xFFFFE9A3.toInt(), 0xFFFF6A1E.toInt(), Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(0f, h * 0.1f, x + mid * 0.8f, h * 0.9f, h, h, p)
+            p.shader = null
+        }
+        // bulatan mengembang saat disentuh
+        if (touching) { p.color = 0x55FFFFFF; canvas.drawCircle(x, mid, mid, p) }
+        p.color = 0xFFFFF4D6.toInt()
+        canvas.drawCircle(x, mid, h * (if (touching) 0.44f else 0.36f), p)
+        p.color = 0xFFFF8A1E.toInt()
+        canvas.drawCircle(x, mid, h * 0.14f, p)
+        p.color = Color.WHITE
+        p.textSize = 13 * d
+        p.textAlign = if (v < 50) Paint.Align.RIGHT else Paint.Align.LEFT
+        p.setShadowLayer(4 * d, 0f, d, 0xAA000000.toInt())
+        canvas.drawText(if (v > 0) "Kehangatan $v%" else "Geser untuk hangat",
+            if (v < 50) w - 16 * d else 16 * d, mid + 5 * d, p)
+        p.clearShadowLayer()
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        parent.requestDisallowInterceptTouchEvent(true)
+        touching = e.action == MotionEvent.ACTION_DOWN || e.action == MotionEvent.ACTION_MOVE
+        if (touching) {
+            val v = ((e.x - height / 2f) / (width - height) * 20).roundToInt().coerceIn(0, 20) * 5
+            if (v != value()) change(v)
+        }
+        invalidate()
+        return true
     }
 }

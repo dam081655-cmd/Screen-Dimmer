@@ -26,15 +26,24 @@ class DimService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("dim", "Screen Dimmer", NotificationManager.IMPORTANCE_LOW))
         val prefs = getSharedPreferences("s", MODE_PRIVATE)
-        val set = i.action == "SET" // ditekan dari notifikasi
-        val level = i.getIntExtra("level", 65)
-        if (set) prefs.edit().putInt("level", level).apply()
+        // "SET" dan "WARM" ditekan dari notifikasi
+        val set = i.action == "SET" || i.action == "WARM"
+        if (i.action == "SET") prefs.edit().putInt("level", i.getIntExtra("level", 65)).apply()
+        if (i.action == "WARM") {
+            val w = i.getIntExtra("warmth", 0)
+            val edit = prefs.edit().putBoolean("warm", w > 0)
+            if (w > 0) edit.putInt("warmth", w)
+            edit.apply()
+        }
+        val level = if (set) prefs.getInt("level", 65) else i.getIntExtra("level", 65)
         startForeground(1, Notif.build(this, level, set))
         shrink.removeCallbacksAndMessages(null)
-        if (set) shrink.postDelayed({ nm.notify(1, Notif.build(this, level)) }, 350)
+        // kirim ulang: bulatan mengecil lagi dan status terakhir pasti tampil
+        shrink.postDelayed({ nm.notify(1, Notif.build(this, level)) }, 400)
 
         val dim = (100 - level) / 90f
-        val tint = if (if (set) prefs.getBoolean("warm", false) else i.getBooleanExtra("warm", false)) 0.18f else 0f
+        val warmth = prefs.getInt("warmth", 40)
+        val tint = if (prefs.getBoolean("warm", false)) warmth / 100f * 0.45f else 0f
         val a = 1 - (1 - dim) * (1 - tint)
         val k = if (a > 0) tint / a else 0f
         // ukuran dilebihkan supaya tetap penuh saat layar diputar
@@ -58,7 +67,7 @@ class DimService : Service() {
         if (shade != null && manager !== wm) { remove(); shade = null }
         manager = wm
         val view = shade ?: View(access ?: this)
-        view.setBackgroundColor(Color.argb((a * 255).toInt(), (255 * k).toInt(), (140 * k).toInt(), 0))
+        view.setBackgroundColor(Color.argb((a * 255).toInt(), (255 * k).toInt(), (147 * k).toInt(), (41 * k).toInt()))
         if (shade == null) wm.addView(view, lp) else wm.updateViewLayout(view, lp)
         shade = view
         running = true
