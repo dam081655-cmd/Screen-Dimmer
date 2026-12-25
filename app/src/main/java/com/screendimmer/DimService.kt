@@ -17,8 +17,10 @@ class DimService : Service() {
     private val shrink = Handler(Looper.getMainLooper())
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
+        if (i?.action == "STOP") Sound.play(this, "off")
         if (i == null || i.action == "STOP") { stopSelf(); return START_NOT_STICKY }
         if (i.action == "PAUSE") {
+            Sound.play(this, "tap")
             shade?.visibility = View.INVISIBLE
             handler.postDelayed({ shade?.visibility = View.VISIBLE }, 8000)
             return START_NOT_STICKY
@@ -35,6 +37,7 @@ class DimService : Service() {
             if (w > 0) edit.putInt("warmth", w)
             edit.apply()
         }
+        if (set) Sound.play(this, if (i.action == "SET") "pick" else "tap")
         val level = if (set) prefs.getInt("level", 65) else i.getIntExtra("level", 65)
         startForeground(1, Notif.build(this, level, set))
         shrink.removeCallbacksAndMessages(null)

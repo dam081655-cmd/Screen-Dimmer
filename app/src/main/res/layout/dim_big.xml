@@ -2,6 +2,12 @@
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
 <FrameLayout android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@drawable/bg_banner" android:clipToOutline="true">
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/banner" android:scaleType="centerCrop"/>
+<ViewFlipper android:layout_width="match_parent" android:layout_height="match_parent" android:autoStart="true" android:flipInterval="220">
+<ImageView android:id="@+id/f1" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop"/>
+<ImageView android:id="@+id/f2" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop"/>
+<ImageView android:id="@+id/f3" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop"/>
+<ImageView android:id="@+id/f4" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop"/>
+</ViewFlipper>
 <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="12dp">
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/btitle" android:textColor="#FFFFFF" android:textSize="18dp" android:maxLines="1" android:includeFontPadding="false" android:textStyle="bold" android:shadowColor="#99000000" android:shadowRadius="4"/>
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/bmood" android:textColor="#FFFFFF" android:textSize="11dp" android:maxLines="1" android:includeFontPadding="false" android:shadowColor="#99000000" android:shadowRadius="4"/>

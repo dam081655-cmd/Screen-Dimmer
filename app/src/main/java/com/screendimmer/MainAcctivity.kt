@@ -1,6 +1,9 @@
 package com.screendimmer
 
 import android.animation.ValueAnimator
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.app.Activity
 import android.content.Context
@@ -41,6 +44,7 @@ class MainActivity : Activity() {
 
     private lateinit var sky: Sky
     private lateinit var status: TextView
+    private lateinit var soundBtn: TextView
     private lateinit var warmBtn: TextView
     private lateinit var timerBtn: TextView
     private lateinit var powerBtn: TextView
@@ -52,8 +56,8 @@ class MainActivity : Activity() {
 
     private fun spring(v: View, from: Float? = null, to: Float = 1f) {
         if (from != null) { v.scaleX = from; v.scaleY = from }
-        v.animate().scaleX(to).scaleY(to).setStartDelay(0).setDuration(if (to < 1f) 90L else 320L)
-            .setInterpolator(OvershootInterpolator(3f)).start()
+        v.animate().scaleX(to).scaleY(to).setStartDelay(0).setDuration(if (to > 1f) 110L else 260L)
+            .setInterpolator(DecelerateInterpolator()).start()
     }
 
     private fun swap(v: TextView, s: CharSequence) {
@@ -68,6 +72,27 @@ class MainActivity : Activity() {
             .setInterpolator(OvershootInterpolator(1.2f)).start()
     }
 
+    // cahaya menyapu tombol
+    private fun sweep(v: View) {
+        if (!ValueAnimator.areAnimatorsEnabled()) return
+        val w = v.width.toFloat()
+        val light = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0x00FFFFFF, 0x77FFFFFF, 0x00FFFFFF)).apply { cornerRadius = dp(18).toFloat() }
+        v.overlay.add(light)
+        ValueAnimator.ofFloat(-0.4f, 1f).apply {
+            duration = 450
+            addUpdateListener {
+                val x = w * (it.animatedValue as Float)
+                light.setBounds(x.toInt().coerceAtLeast(0), 0, (x + w * 0.4f).toInt().coerceAtMost(v.width), v.height)
+                v.invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { v.overlay.remove(light) }
+            })
+            start()
+        }
+    }
+
     // kilau berjalan di judul
     private fun shine(t: TextView) {
         shimmer?.cancel()
@@ -79,6 +104,11 @@ class MainActivity : Activity() {
         shimmer = ValueAnimator.ofFloat(-w, w * 2.5f).apply {
             duration = 3200
             repeatCount = ValueAnimator.INFINITE
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationRepeat(animation: Animator) {
+                    if (!DimService.running) sweep(powerBtn)
+                }
+            })
             addUpdateListener { m.setTranslate(it.animatedValue as Float, 0f); g.setLocalMatrix(m); t.invalidate() }
             start()
         }
@@ -118,27 +148,38 @@ class MainActivity : Activity() {
         text = s; textSize = size; setTextColor(ink); gravity = Gravity.CENTER
     }
 
-    private fun tile(s: String, tap: () -> Unit) = text(s, 14f).apply {
+    private fun tile(s: String, sound: String? = "tap", tap: () -> Unit) = text(s, 14f).apply {
         compoundDrawablePadding = dp(6)
-        setOnClickListener { tap() }
+        isSoundEffectsEnabled = false
+        setOnClickListener { v -> sound?.let { Sound.play(context, it) }; sweep(v); tap() }
         setOnTouchListener { v, e ->
-            if (e.action == MotionEvent.ACTION_DOWN) spring(v, to = 0.94f)
+            if (e.action == MotionEvent.ACTION_DOWN) spring(v, to = 1.04f)
             else if (e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL) spring(v)
             false
         }
     }
 
     private fun row(views: List<View>) = LinearLayout(this).apply {
+        clipChildren = false
         views.forEachIndexed { i, v ->
             addView(v, LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) leftMargin = dp(10) })
         }
     }
 
     private fun build() {
-        sky = Sky(this, { level }, { false }) { level = it; apply() }
+        sky = Sky(this, { level }, { false }) { Sound.play(this, "tap"); level = it; apply() }
         status = text("", 12f).apply {
             setPadding(dp(14), dp(7), dp(14), dp(7))
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
+        soundBtn = text("", 12f).apply {
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            isSoundEffectsEnabled = false
+            setOnClickListener {
+                prefs.edit().putBoolean("sound", !prefs.getBoolean("sound", true)).apply()
+                Sound.play(context, "pick")
+                refresh()
+            }
         }
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -146,26 +187,30 @@ class MainActivity : Activity() {
                 typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.START
                 shine(this)
             }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(soundBtn, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
             addView(status)
         }
 
         presets.clear()
         for ((icon, name, v) in listOf(Triple("moon", "Malam", 25), Triple("sunset", "Senja", 40), Triple("book", "Baca", 60), Triple("sun", "Terang", 100))) {
-            val b = tile(name) { level = v; apply() }
+            val b = tile(name, "pick") { level = v; apply() }
             b.setPadding(0, dp(12), 0, dp(10))
             presets.add(Triple(b, icon, v))
         }
         warmBtn = tile("") { changeWarm(if (warm) 0 else maxOf(warmth, 20)) }
-        warmBar = WarmBar(this, { if (warm) warmth else 0 }) { changeWarm(it) }
+        warmBar = WarmBar(this, { if (warm) warmth else 0 }) { Sound.play(this, "tap"); changeWarm(it) }
         timerBtn = tile("") { timer = (timer + 1) % timers.size; apply() }
         for (b in listOf(warmBtn, timerBtn)) b.setPadding(dp(16), 0, dp(8), 0)
-        powerBtn = tile("") { plain = false; power() }.apply {
+        powerBtn = tile("", null) { plain = false; power() }.apply {
             textSize = 18f; typeface = Typeface.DEFAULT_BOLD
             setOnLongClickListener { plain = true; power(); true }
         }
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+            // ruang supaya tombol yang terangkat tidak terpotong
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            clipChildren = false; clipToPadding = false
             fun add(v: View, h: Int) = addView(v, LinearLayout.LayoutParams(-1, h).apply { topMargin = dp(10) })
             add(header, -2)
             add(row(presets.map { it.first }), dp(70))
@@ -186,6 +231,7 @@ class MainActivity : Activity() {
         if (intro && ValueAnimator.areAnimatorsEnabled()) {
             entering = listOf<View>(sky) + (0 until controls.childCount).map { controls.getChildAt(it) }
             entering.forEach { it.alpha = 0f }
+            Sound.play(this, "intro")
             root.addView(Splash(this) { enter() })
         }
         setContentView(root)
@@ -213,9 +259,12 @@ class MainActivity : Activity() {
         status.setTextColor(tone)
         status.background = shape((tone and 0x00FFFFFF) or 0x22000000, 20)
 
+        swap(soundBtn, if (prefs.getBoolean("sound", true)) "♪ On" else "♪ Off")
+        soundBtn.background = shape(card, 20)
+
         for ((b, icon, v) in presets) {
             val on = level == v
-            if (on && !b.isSelected && b.background != null) spring(b, from = 0.88f)
+            if (on && !b.isSelected && b.background != null) spring(b, from = 1.1f)
             b.isSelected = on
             b.background = if (on) glow(18, 0xFFFFD07A, 0xFFFF7A7A) else press(card)
             b.setTextColor(if (on) bg else ink)
@@ -256,6 +305,7 @@ class MainActivity : Activity() {
     private fun power() {
         if (DimService.running) {
             stopService(service()); DimService.running = false
+            Sound.play(this, "off")
         } else if (DimAccess.instance == null && !plain) {
             toast("Aktifkan 'Screen Dimmer layar penuh'. Tahan tombol untuk mode biasa")
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -265,6 +315,7 @@ class MainActivity : Activity() {
         } else {
             DimService.running = true
             startForegroundService(service())
+            Sound.play(this, "on")
             if (Build.VERSION.SDK_INT >= 33)
                 requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
         }
