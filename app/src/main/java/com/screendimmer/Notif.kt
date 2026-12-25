@@ -197,10 +197,19 @@ object Notif {
             p.color = 0xFFD5D0B5.toInt()
             c.drawCircle(x - 36f, my - 1.5f, 1.6f, p)
             c.drawCircle(x - 32f, my + 2f, 1.1f, p)
+            // animasi bulan: cahaya berdenyut dan bintang kecil mengelilingi
+            val turn = (phase * 2 * PI).toFloat()
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 1.2f
+            p.color = Color.argb((110 + 80 * sin(turn)).toInt(), 207, 216, 255)
+            c.drawCircle(x - 34f, my, 10f + 2f * sin(turn), p)
+            p.style = Paint.Style.FILL
+            p.color = 0xFFFFFFFF.toInt()
+            c.drawCircle(x - 34f + 13f * cos(turn), my + 9f * sin(turn), 1.4f, p)
         }
 
         // matahari
-        val y = 49f - 34f * t // di 10% sinarnya ikut tenggelam penuh
+        val y = 25f - 10f * t // tidak pernah tenggelam, sinarnya tetap berputar saat malam
         val sun = tone(t, 0xFFE0524A, 0xFFFF6A4D, 0xFFFFB347, 0xFFFFF0A8)
         p.shader = RadialGradient(x, y, 30f, (sun and 0xFFFFFF) or 0x88000000.toInt(),
             sun and 0xFFFFFF, Shader.TileMode.CLAMP)

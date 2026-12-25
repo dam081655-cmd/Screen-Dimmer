@@ -14,12 +14,21 @@ class DimAccess : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
 
-    // screenshot pakai tombol: peredup disingkirkan begitu volume bawah ditekan.
+    // Screenshot = volume bawah + power. Tombol power tidak bisa dibaca, jadi dicek hasilnya:
+    // kalau volume berubah berarti cuma atur suara, kalau tetap berarti screenshot.
     // Tombol tetap diteruskan (false), jadi volume dan screenshot berjalan biasa.
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && event.action == KeyEvent.ACTION_DOWN &&
-            event.repeatCount == 0) DimService.live?.pause(2500)
+            event.repeatCount == 0) {
+            val before = volumes()
+            handler.postDelayed({ if (volumes() == before) DimService.live?.pause(2500) }, 250)
+        }
         return false
+    }
+
+    private fun volumes(): List<Int> {
+        val audio = getSystemService(android.media.AudioManager::class.java)
+        return (0..5).map { audio.getStreamVolume(it) }
     }
 
     // tutup panel notifikasi, tunggu hilang, lalu ambil screenshot
