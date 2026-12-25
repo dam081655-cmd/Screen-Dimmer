@@ -120,6 +120,7 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         intro = b == null
         super.onCreate(b)
+        volumeControlStream = android.media.AudioManager.STREAM_MUSIC // tombol volume atur suara app
         level = prefs.getInt("level", 65)
         warm = prefs.getBoolean("warm", false)
         timer = prefs.getInt("timer", 0)
@@ -178,6 +179,9 @@ class MainActivity : Activity() {
             setOnClickListener {
                 prefs.edit().putBoolean("sound", !prefs.getBoolean("sound", true)).apply()
                 Sound.play(context, "pick")
+                val audio = getSystemService(android.media.AudioManager::class.java)
+                if (prefs.getBoolean("sound", true) && audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0)
+                    toast("Volume media masih 0, naikkan dulu")
                 refresh()
             }
         }

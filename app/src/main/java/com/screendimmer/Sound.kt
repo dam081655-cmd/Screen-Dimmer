@@ -13,8 +13,6 @@ object Sound {
 
     fun play(c: Context, name: String) {
         if (!c.getSharedPreferences("s", Context.MODE_PRIVATE).getBoolean("sound", true)) return
-        // diam kalau HP mode senyap atau getar
-        if (c.getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL) return
         val now = SystemClock.uptimeMillis()
         if (name == "tap" && now - last < 70) return
         last = now
@@ -23,7 +21,7 @@ object Sound {
             t.stop()
             t.reloadStaticData()
             t.play()
-        }
+        }.onFailure { cache.remove(name)?.release() }
     }
 
     private fun make(name: String): AudioTrack {
@@ -34,14 +32,14 @@ object Sound {
             "pick" -> floatArrayOf(740f, 988f)
             else -> floatArrayOf(880f)
         }
-        val len = RATE * (if (name == "tap") 45 else 80) / 1000
-        val data = ShortArray(notes.size * len)
-        for (i in data.indices) {
+        val len = RATE * (if (name == "tap") 60 else 90) / 1000
+        val data = ShortArray(notes.size * len + RATE / 8) // ekor hening biar tidak terpotong
+        for (i in 0 until notes.size * len) {
             val x = (i % len).toFloat() / len
             val env = min(1f, x * 12) * (1 - x) * (1 - x)
-            data[i] = (sin(2 * PI * notes[i / len] * i / RATE) * env * 9000).toInt().toShort()
+            data[i] = (sin(2 * PI * notes[i / len] * i / RATE) * env * 16000).toInt().toShort()
         }
-        val use = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+        val use = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         val format = AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
             .setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build()
