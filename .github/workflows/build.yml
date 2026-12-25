@@ -7,6 +7,184 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Buat layout notifikasi
+        run: |
+          mkdir -p app/src/main/res/layout
+          cat > app/src/main/res/layout/notif_small.xml <<'EOF'
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:gravity="center_vertical"
+              android:padding="4dp"
+              android:background="#4A2466">
+          <ImageView android:layout_width="40dp" android:layout_height="40dp"
+              android:id="@+id/minus"/>
+          <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:orientation="vertical"
+              android:layout_marginStart="8dp"
+              android:layout_marginEnd="8dp">
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+              android:id="@+id/title"
+              android:textColor="#FFFFFF"
+              android:textSize="11sp"/>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+          <ImageView android:layout_width="0dp" android:layout_height="24dp"
+              android:id="@+id/s1"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="24dp"
+              android:id="@+id/s2"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="24dp"
+              android:id="@+id/s3"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="24dp"
+              android:id="@+id/s4"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="24dp"
+              android:id="@+id/s5"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="24dp"
+              android:id="@+id/s6"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="24dp"
+              android:id="@+id/s7"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="24dp"
+              android:id="@+id/s8"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="24dp"
+              android:id="@+id/s9"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="24dp"
+              android:id="@+id/s10"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          </LinearLayout>
+          </LinearLayout>
+          <ImageView android:layout_width="40dp" android:layout_height="40dp"
+              android:id="@+id/plus"/>
+          </LinearLayout>
+          EOF
+          cat > app/src/main/res/layout/notif_big.xml <<'EOF'
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:orientation="vertical"
+              android:padding="10dp"
+              android:background="#4A2466">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:gravity="center_vertical">
+          <ImageView android:layout_width="28dp" android:layout_height="28dp"
+              android:id="@+id/logo"/>
+          <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+              android:id="@+id/title"
+              android:textColor="#FFFFFF"
+              android:textSize="16sp"
+              android:paddingStart="8dp"
+              android:textStyle="bold"/>
+          </LinearLayout>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:layout_marginTop="8dp"
+              android:gravity="center_vertical">
+          <ImageView android:layout_width="40dp" android:layout_height="40dp"
+              android:id="@+id/minus"/>
+          <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+              android:layout_weight="1"
+              android:orientation="vertical"
+              android:layout_marginStart="8dp"
+              android:layout_marginEnd="8dp">
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+          <ImageView android:layout_width="0dp" android:layout_height="32dp"
+              android:id="@+id/s1"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="32dp"
+              android:id="@+id/s2"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="32dp"
+              android:id="@+id/s3"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="32dp"
+              android:id="@+id/s4"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="32dp"
+              android:id="@+id/s5"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="32dp"
+              android:id="@+id/s6"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="32dp"
+              android:id="@+id/s7"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="32dp"
+              android:id="@+id/s8"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="32dp"
+              android:id="@+id/s9"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          <ImageView android:layout_width="0dp" android:layout_height="32dp"
+              android:id="@+id/s10"
+              android:layout_weight="1"
+              android:scaleType="fitXY"/>
+          </LinearLayout>
+          </LinearLayout>
+          <ImageView android:layout_width="40dp" android:layout_height="40dp"
+              android:id="@+id/plus"/>
+          </LinearLayout>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:layout_marginTop="8dp"
+              android:gravity="center_vertical">
+          <ImageView android:layout_width="0dp" android:layout_height="50dp"
+              android:id="@+id/p1"
+              android:layout_weight="1"
+              android:layout_marginStart="3dp"
+              android:layout_marginEnd="3dp"/>
+          <ImageView android:layout_width="0dp" android:layout_height="50dp"
+              android:id="@+id/p2"
+              android:layout_weight="1"
+              android:layout_marginStart="3dp"
+              android:layout_marginEnd="3dp"/>
+          <ImageView android:layout_width="0dp" android:layout_height="50dp"
+              android:id="@+id/p3"
+              android:layout_weight="1"
+              android:layout_marginStart="3dp"
+              android:layout_marginEnd="3dp"/>
+          <ImageView android:layout_width="0dp" android:layout_height="50dp"
+              android:id="@+id/p4"
+              android:layout_weight="1"
+              android:layout_marginStart="3dp"
+              android:layout_marginEnd="3dp"/>
+          </LinearLayout>
+          <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+              android:layout_marginTop="8dp"
+              android:gravity="center_vertical">
+          <ImageView android:layout_width="0dp" android:layout_height="36dp"
+              android:id="@+id/pause"
+              android:layout_weight="1"
+              android:layout_marginStart="3dp"
+              android:layout_marginEnd="3dp"/>
+          <ImageView android:layout_width="0dp" android:layout_height="36dp"
+              android:id="@+id/off"
+              android:layout_weight="1"
+              android:layout_marginStart="3dp"
+              android:layout_marginEnd="3dp"/>
+          </LinearLayout>
+          </LinearLayout>
+          EOF
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
