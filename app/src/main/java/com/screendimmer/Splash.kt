@@ -65,7 +65,7 @@ class Splash(c: Context, private val done: () -> Unit) : View(c) {
         val h = height.toFloat()
         val cx = w / 2
         val sea = h * 0.46f
-        val r = h * 0.13f
+        val r = minOf(h, w) * 0.13f // layar tegak: ukur dari lebar
         // lingkaran dari matahari membesar, menu muncul di dalamnya
         val oy = sea - r * 0.35f
         val hole = hypot(cx, maxOf(oy, h - oy)) * open
@@ -96,7 +96,7 @@ class Splash(c: Context, private val done: () -> Unit) : View(c) {
         }
 
         p.typeface = Typeface.DEFAULT_BOLD
-        p.textSize = h * 0.09f
+        p.textSize = minOf(h, w) * 0.09f
         val name = "Screen Dimmer"
         var x = cx - p.measureText(name) / 2
         name.forEachIndexed { i, ch ->

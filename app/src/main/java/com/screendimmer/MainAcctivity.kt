@@ -16,6 +16,11 @@ import kotlin.math.sin
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import android.content.res.ColorStateList
 import android.graphics.*
 import android.graphics.drawable.Drawable
@@ -68,6 +73,9 @@ class MainActivity : Activity() {
     private val watch = Handler(Looper.getMainLooper())
     private var shimmer: ValueAnimator? = null
     private var entering = listOf<View>()
+    private lateinit var root: FrameLayout
+    private var sheet: View? = null
+    private var sheetKind = "" // "stop" atau "history" kalau sedang terbuka
 
     private fun spring(v: View, from: Float? = null) {
         if (from != null) { v.scaleX = from; v.scaleY = from }
@@ -208,7 +216,20 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
+        window.navigationBarColor = bg
         build()
+    }
+
+    // HP diputar: susun ulang tampilan sesuai posisi tegak atau miring
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val open = sheetKind
+        sheet = null
+        sheetKind = ""
+        intro = false
+        entering = emptyList()
+        build()
+        if (open.isNotEmpty()) openSheet(open, false)
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -267,17 +288,26 @@ class MainActivity : Activity() {
             }
         }
         bouncy(status)
-        val header = LinearLayout(this).apply {
+        val tall = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        val title = text("Screen Dimmer", 21f).apply {
+            typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.START
+            shine(this)
+            bouncy(this)
+            isSoundEffectsEnabled = false
+            setOnClickListener { Sound.play(context, "pick"); hop(it as TextView) }
+        }
+        val top = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(text("Screen Dimmer", 21f).apply {
-                typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.START
-                shine(this)
-                bouncy(this)
-                isSoundEffectsEnabled = false
-                setOnClickListener { Sound.play(context, "pick"); hop(it as TextView) }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(soundBtn, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
-            addView(status)
+            addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(soundBtn, LinearLayout.LayoutParams(-2, -2))
+        }
+        // layar tegak lebih sempit: status turun ke baris kedua
+        val header = if (tall) LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(top, LinearLayout.LayoutParams(-1, -2))
+            addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        } else top.apply {
+            addView(status, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
         }
 
         presets.clear()
@@ -294,6 +324,14 @@ class MainActivity : Activity() {
             textSize = 18f; typeface = Typeface.DEFAULT_BOLD
             setOnLongClickListener { plain = true; power(); true }
         }
+        val historyBtn = tile("Riwayat") { openSheet("history") }.apply {
+            background = press(card, 30)
+        }
+        val powerRow = LinearLayout(this).apply {
+            clipChildren = false
+            addView(powerBtn, LinearLayout.LayoutParams(0, -1, 1f))
+            addView(historyBtn, LinearLayout.LayoutParams(dp(104), -1).apply { leftMargin = dp(10) })
+        }
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
@@ -305,18 +343,34 @@ class MainActivity : Activity() {
             add(row(presets.map { it.first }), dp(70))
             add(row(listOf(warmBtn, timerBtn)), dp(58))
             add(warmBar, dp(46))
-            add(powerBtn, dp(52))
+            add(powerRow, dp(52))
         }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(controls) }
 
+        val pad = if (tall) intArrayOf(12, 12, 12, 8) else intArrayOf(16, 16, 32, 16)
         val main = LinearLayout(this).apply {
+            orientation = if (tall) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(bg, 0xFF32183F.toInt()))
-            setPadding(dp(16), dp(16), dp(32), dp(16))
-            addView(sky, LinearLayout.LayoutParams(0, -1, 1f))
-            addView(scroll, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = dp(24) })
+            setPadding(dp(pad[0]), dp(pad[1]), dp(pad[2]), dp(pad[3]))
+            // jangan sampai tertutup poni atau lubang kamera
+            setOnApplyWindowInsetsListener { v, insets ->
+                val cut = if (Build.VERSION.SDK_INT >= 28) insets.displayCutout else null
+                v.setPadding(maxOf(dp(pad[0]), cut?.safeInsetLeft ?: 0),
+                    maxOf(dp(pad[1]), cut?.safeInsetTop ?: 0),
+                    maxOf(dp(pad[2]), cut?.safeInsetRight ?: 0),
+                    maxOf(dp(pad[3]), cut?.safeInsetBottom ?: 0))
+                insets
+            }
+            if (tall) {
+                addView(sky, LinearLayout.LayoutParams(-1, 0, 1f))
+                addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+            } else {
+                addView(sky, LinearLayout.LayoutParams(0, -1, 1f))
+                addView(scroll, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = dp(24) })
+            }
         }
-        val root = FrameLayout(this).apply { addView(main) }
+        root = FrameLayout(this).apply { addView(main) }
         if (intro && ValueAnimator.areAnimatorsEnabled()) {
             entering = listOf<View>(sky) + (0 until controls.childCount).map { controls.getChildAt(it) }
             entering.forEach { it.alpha = 0f }
@@ -324,7 +378,122 @@ class MainActivity : Activity() {
             root.addView(Splash(this) { enter() })
         }
         setContentView(root)
+        intro = false
         refresh()
+    }
+
+    // kotak di tengah layar dengan latar digelapkan
+    private fun openSheet(kind: String, animate: Boolean = true) {
+        closeSheet()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            background = shape(card, 24)
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+        }
+        if (kind == "stop") fillStop(box) else fillHistory(box)
+        val wide = minOf(resources.displayMetrics.widthPixels - dp(40), dp(380))
+        val scrim = FrameLayout(this).apply {
+            setBackgroundColor(0xB3000000.toInt())
+            setOnClickListener { closeSheet() } // ketuk di luar kotak = batal
+            addView(box, FrameLayout.LayoutParams(wide, -2, Gravity.CENTER))
+        }
+        root.addView(scrim)
+        sheet = scrim
+        sheetKind = kind
+        if (animate && ValueAnimator.areAnimatorsEnabled()) {
+            scrim.alpha = 0f
+            scrim.animate().alpha(1f).setDuration(180).start()
+            spring(box, from = 0.85f)
+        }
+    }
+
+    private fun closeSheet() {
+        sheet?.let { root.removeView(it) }
+        sheet = null
+        sheetKind = ""
+    }
+
+    private fun buttons(box: LinearLayout, left: View, right: View) = box.addView(row(listOf(left, right)),
+        LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(16) })
+
+    private fun fillStop(box: LinearLayout) {
+        box.addView(text("Yakin berhenti?", 20f).apply { typeface = Typeface.DEFAULT_BOLD })
+        box.addView(text("Layar akan kembali terang seperti biasa.", 14f).apply {
+            setTextColor(muted); setPadding(0, dp(6), 0, 0)
+        })
+        val no = tile("Batal") { closeSheet() }.apply { background = press(0xFF45325F.toInt()) }
+        val yes = tile("Berhenti", null) { stopDimmer() }.apply {
+            background = glow(18, 0xFFC9485B, 0xFF7A2E62); typeface = Typeface.DEFAULT_BOLD
+        }
+        buttons(box, no, yes)
+    }
+
+    private fun stopDimmer() {
+        closeSheet()
+        if (DimService.running) {
+            prefs.edit().putBoolean("on", false).apply()
+            stopService(service()); DimService.running = false
+            Sound.play(this, "off")
+        }
+        refresh()
+    }
+
+    private fun span(ms: Long): String {
+        val minutes = ms / 60_000
+        return when {
+            minutes < 1 -> "< 1 menit"
+            minutes < 60 -> "$minutes menit"
+            else -> "${minutes / 60} jam ${minutes % 60} menit"
+        }
+    }
+
+    private fun fillHistory(box: LinearLayout) {
+        // peredup tidak jalan tapi masih ada sesi terbuka = sempat dimatikan paksa
+        if (!DimService.running) History.closeStale(this)
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        box.addView(text("Riwayat pemakaian", 18f).apply { typeface = Typeface.DEFAULT_BOLD })
+        box.addView(text("Hari ini: ${span(History.totalSince(this, today))}", 13f).apply { setTextColor(amber) })
+
+        val format = SimpleDateFormat("d MMM, HH:mm", Locale.forLanguageTag("id-ID"))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val sessions = History.recent(this)
+        if (sessions.isEmpty()) list.addView(text("Belum ada riwayat", 14f).apply {
+            setTextColor(muted); setPadding(0, dp(24), 0, 0)
+        })
+        for (item in sessions) {
+            val open = item.ended == 0L
+            val end = if (open) System.currentTimeMillis() else item.ended
+            val warmText = if (item.warmth > 0) " • Hangat ${item.warmth}%" else ""
+            list.addView(text("${format.format(Date(item.started))}  •  ${span(end - item.started)}\n" +
+                "Kecerahan ${item.level}%$warmText • ${if (open) "masih nyala" else item.how}", 13f).apply {
+                gravity = Gravity.START
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                background = shape(0xFF38284F.toInt(), 12)
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        }
+        val tall = (resources.displayMetrics.heightPixels - dp(220)).coerceIn(dp(80), dp(320))
+        box.addView(ScrollView(this).apply { addView(list) },
+            LinearLayout.LayoutParams(-1, tall).apply { topMargin = dp(6) })
+
+        // hapus juga minta ditekan dua kali
+        var sure = false
+        lateinit var wipe: TextView
+        wipe = tile("Hapus") {
+            if (!sure) { sure = true; wipe.text = "Yakin hapus?" }
+            else { History.clear(this); openSheet("history", false) }
+        }.apply { background = press(0xFF45325F.toInt()) }
+        val done = tile("Tutup") { closeSheet() }.apply { background = press(0xFF45325F.toInt()) }
+        buttons(box, wipe, done)
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (sheet != null) closeSheet() else super.onBackPressed()
     }
 
     private fun toggle(v: TextView, icon: String, name: String, value: String, on: Boolean) {
@@ -335,6 +504,7 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         if (!::powerBtn.isInitialized) return
+        if (sheetKind == "stop" && !DimService.running) closeSheet()
         sky.invalidate()
         warmBar.invalidate()
         sky.foreground = GradientDrawable().apply {
@@ -393,9 +563,8 @@ class MainActivity : Activity() {
 
     private fun power() {
         if (DimService.running) {
-            prefs.edit().putBoolean("on", false).apply()
-            stopService(service()); DimService.running = false
-            Sound.play(this, "off")
+            Sound.play(this, "tap")
+            openSheet("stop")
         } else if (DimAccess.instance == null && !plain) {
             toast("Aktifkan 'Screen Dimmer layar penuh', nanti otomatis balik ke sini. Tahan tombol untuk mode biasa")
             openAccess("access")
@@ -479,7 +648,11 @@ class MainActivity : Activity() {
     override fun onWindowFocusChanged(focus: Boolean) {
         super.onWindowFocusChanged(focus)
         if (focus) {
-            window.decorView.systemUiVisibility = 5894 // sembunyikan status dan navigasi
+            // sembunyikan status bar saja. Navigasi tetap tampil supaya tombol rotasi
+            // bawaan HP bisa muncul saat HP dimiringkan
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             sync() // level bisa berubah dari notifikasi
         }
     }

@@ -9,6 +9,9 @@ import android.graphics.drawable.Icon as SysIcon
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 // Notifikasi sunset. Semua gambar digambar di sini.
 object Notif {
@@ -25,6 +28,11 @@ object Notif {
     private val WHALOS = intArrayOf(R.id.wh1, R.id.wh2, R.id.wh3, R.id.wh4, R.id.wh5,
         R.id.wh6, R.id.wh7, R.id.wh8, R.id.wh9, R.id.wh10)
     private val GLOWS = intArrayOf(R.id.g1, R.id.g2, R.id.g3, R.id.g4)
+    const val MOVE_FRAMES = 10 // gambar untuk matahari naik/turun
+    const val MOVE_MS = 70L
+    private const val HOLD_FRAMES = 12 // ditahan di posisi akhir supaya animasi tidak mengulang
+    private const val IDLE_FRAMES = 4
+    private const val IDLE_MS = 250
     private var scale = 3f // ikut kerapatan layar supaya tajam
     private val cache = HashMap<String, Bitmap>()
 
@@ -89,6 +97,18 @@ object Notif {
             symbol(this, p, kind, m, m, size / 2 + 2)
         }
 
+    // tombol berhenti saat menunggu tekan kedua
+    private fun stopNow() = cached("stop.now", 40, 40) { p ->
+        p.color = 0xFFE5384F.toInt()
+        drawCircle(20f, 20f, 19f, p)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 2f
+        p.color = Color.WHITE
+        drawCircle(20f, 20f, 18f, p)
+        p.style = Paint.Style.FILL
+        symbol(this, p, "power", 20f, 20f, 22)
+    }
+
     // preset: lingkaran berikon dengan nama di bawahnya
     private fun preset(kind: String, label: String, on: Boolean) =
         cached("p.$kind.$on", 56, 50) { p ->
@@ -127,29 +147,131 @@ object Notif {
         if (moon) { p.color = 0xFFFFF4D6.toInt(); drawCircle(14f, 10f, 4f, p) }
     }
 
-    // pemandangan saja, tulisannya pakai TextView biar tajam
-    private fun banner(level: Int) = art(360, 44) { p ->
-        val t = (level - 10) / 90f
-        val night = t < 0.3f
-        val top = (if (night) 0xFF0E1240 else if (t < 0.75f) 0xFF4A2A78 else 0xFF2F76D8).toInt()
-        val low = (if (night) 0xFF46397A else if (t < 0.75f) 0xFFFF7A5C else 0xFF9AD0FF).toInt()
-        p.shader = LinearGradient(0f, 0f, 0f, 44f, top, low, Shader.TileMode.CLAMP)
-        drawRect(0f, 0f, 360f, 44f, p)
+    private fun mix(a: Int, b: Int, f: Float): Int {
+        val k = f.coerceIn(0f, 1f)
+        fun ch(x: Int, y: Int) = (x + (y - x) * k).toInt()
+        return Color.argb(ch(Color.alpha(a), Color.alpha(b)), ch(Color.red(a), Color.red(b)),
+            ch(Color.green(a), Color.green(b)), ch(Color.blue(a), Color.blue(b)))
+    }
+
+    // warna malam -> senja -> matahari terbenam -> siang, halus mengikuti t (0..1)
+    private fun tone(t: Float, night: Long, dusk: Long, set: Long, day: Long): Int = when {
+        t < 0.28f -> mix(night.toInt(), dusk.toInt(), t / 0.28f)
+        t < 0.6f -> mix(dusk.toInt(), set.toInt(), (t - 0.28f) / 0.32f)
+        else -> mix(set.toInt(), day.toInt(), (t - 0.6f) / 0.4f)
+    }
+
+    // Pemandangan banner. Tinggi matahari mengikuti kecerahan: terang = tinggi, redup = tenggelam
+    // lalu bulan naik. phase 0..1 menggerakkan sinar matahari dan riak air.
+    // RGB_565 dan skala 2 supaya banyak frame tetap muat dalam batas ukuran notifikasi.
+    private fun scene(level: Float, phase: Float): Bitmap {
+        val b = Bitmap.createBitmap(720, 88, Bitmap.Config.RGB_565)
+        val c = Canvas(b)
+        c.scale(2f, 2f)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        val t = ((level - 10f) / 90f).coerceIn(0f, 1f)
+        val sea = 31f
+        val x = 232f // dekat tengah supaya tidak terpotong di layar sempit
+
+        // langit
+        p.shader = LinearGradient(0f, 0f, 0f, sea,
+            tone(t, 0xFF070A1F, 0xFF1F1B4D, 0xFF3B2A6E, 0xFF2F7CF6),
+            tone(t, 0xFF2A3270, 0xFFE0637A, 0xFFFFA552, 0xFFD4EEFF), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 360f, sea, p)
         p.shader = null
-        if (night) {
-            p.color = 0xCCFFFFFF.toInt()
-            for (i in 0..6) drawCircle(130f + i * 22f, 7f + i * 11 % 23, 1f, p)
+
+        val night = ((0.4f - t) / 0.4f).coerceIn(0f, 1f)
+        if (night > 0f) for (i in 0..24) {
+            val blink = 0.6f + 0.4f * sin((phase * 2 * PI + i).toFloat())
+            p.color = Color.argb((255 * minOf(1f, night * 2) * blink).toInt(), 255, 255, 255)
+            c.drawCircle(70f + (i * 37) % 240, 3f + (i * 13) % 22, if (i % 7 == 0) 1.3f else 0.7f, p)
         }
-        p.color = 0x992A1450.toInt()
-        drawPath(Path().apply {
-            moveTo(0f, 44f); lineTo(0f, 34f); lineTo(90f, 30f); lineTo(160f, 39f)
-            lineTo(210f, 40f); lineTo(270f, 26f); lineTo(360f, 37f); lineTo(360f, 44f); close()
+
+        // bulan terbit dari cakrawala saat gelap
+        if (night > 0f) {
+            val my = sea + 9f - 27f * night
+            p.color = 0x33CFD8FF
+            c.drawCircle(x - 34f, my, 11f, p)
+            p.color = 0xFFF4F1D8.toInt()
+            c.drawCircle(x - 34f, my, 6.5f, p)
+            p.color = 0xFFD5D0B5.toInt()
+            c.drawCircle(x - 36f, my - 1.5f, 1.6f, p)
+            c.drawCircle(x - 32f, my + 2f, 1.1f, p)
+        }
+
+        // matahari
+        val y = 49f - 34f * t // di 10% sinarnya ikut tenggelam penuh
+        val sun = tone(t, 0xFFE0524A, 0xFFFF6A4D, 0xFFFFB347, 0xFFFFF0A8)
+        p.shader = RadialGradient(x, y, 30f, (sun and 0xFFFFFF) or 0x88000000.toInt(),
+            sun and 0xFFFFFF, Shader.TileMode.CLAMP)
+        c.drawCircle(x, y, 30f, p)
+        p.shader = null
+        p.color = sun
+        p.strokeWidth = 1.6f
+        p.strokeCap = Paint.Cap.ROUND
+        // 8 sinar: berputar 45 derajat = satu putaran phase, jadi bisa diulang tanpa sambungan
+        for (i in 0..7) {
+            val a = (i * PI / 4 + phase * PI / 4).toFloat()
+            c.drawLine(x + cos(a) * 12f, y + sin(a) * 12f, x + cos(a) * 16f, y + sin(a) * 16f, p)
+        }
+        c.drawCircle(x, y, 9f, p)
+
+        // gunung
+        p.color = tone(t, 0xFF11163A, 0xFF3A1F50, 0xFF6C2F5E, 0xFF4E7FA8)
+        c.drawPath(Path().apply {
+            moveTo(0f, sea); lineTo(55f, sea - 9f); lineTo(100f, sea - 3f); lineTo(150f, sea - 13f)
+            lineTo(196f, sea); lineTo(272f, sea); lineTo(316f, sea - 10f); lineTo(360f, sea - 4f)
+            lineTo(360f, sea); close()
         }, p)
+
+        // laut menutupi matahari yang tenggelam
+        p.shader = LinearGradient(0f, sea, 0f, 44f,
+            tone(t, 0xFF222A5E, 0xFF8E3F6E, 0xFFE9775C, 0xFF6FB7E8),
+            tone(t, 0xFF060818, 0xFF1A1238, 0xFF3A1C4A, 0xFF17618F), Shader.TileMode.CLAMP)
+        c.drawRect(0f, sea, 360f, 44f, p)
+        p.shader = null
+
+        // pantulan cahaya beriak
+        val glint = if (t < 0.2f) 0xDDE6FF else sun and 0xFFFFFF
+        val gx = if (t < 0.2f) x - 34f else x
+        for (i in 0..3) {
+            val wave = sin((phase * 2 * PI + i * 1.7).toFloat())
+            val half = (12f - i * 2f) * (0.8f + 0.2f * wave)
+            val yy = sea + 2f + i * 3f
+            p.color = glint or ((220 - i * 45) shl 24)
+            c.drawRoundRect(gx - half + wave * 3f, yy, gx + half + wave * 3f, yy + 1.4f, 1f, 1f, p)
+        }
+        return b
+    }
+
+    // Banner bergerak. moving = matahari meluncur dari posisi lama ke baru,
+    // selain itu animasi diam yang berulang pelan.
+    private fun sunset(c: Context, big: RemoteViews, from: Int, to: Int, skip: Int, moving: Boolean) {
+        val shots: List<Bitmap>
+        if (moving) {
+            val path = (skip.coerceIn(0, MOVE_FRAMES - 1) + 1..MOVE_FRAMES).map { n ->
+                val x = n / MOVE_FRAMES.toFloat()
+                val k = x * x * (3 - 2 * x) // mulai dan berhenti dengan halus
+                scene(from + (to - from) * k, x)
+            }
+            // gambar terakhir dipakai berulang, jadi tidak menambah ukuran
+            shots = path + List(HOLD_FRAMES) { path.last() }
+        } else shots = List(IDLE_FRAMES) { scene(to.toFloat(), it / IDLE_FRAMES.toFloat()) }
+
+        val flipper = RemoteViews(c.packageName, R.layout.anim_flip)
+        flipper.setInt(R.id.flip, "setFlipInterval", if (moving) MOVE_MS.toInt() else IDLE_MS)
+        flipper.removeAllViews(R.id.flip) // kalau sistem memakai ulang tampilan lama
+        for (shot in shots) flipper.addView(R.id.flip,
+            RemoteViews(c.packageName, R.layout.anim_frame).apply { setImageViewBitmap(R.id.frame, shot) })
+        // gambar cadangan di bawahnya
+        big.setImageViewBitmap(R.id.banner, shots.first())
+        big.removeAllViews(R.id.animbox)
+        big.addView(R.id.animbox, flipper)
     }
 
     // level = nilai tujuan (dipakai tombol), shown/warmShown = posisi yang sedang digambar
     fun build(c: Context, level: Int, pop: Boolean = false, shown: Int = level,
-              warmShown: Int? = null): Notification {
+              warmShown: Int? = null, sunFrom: Int = shown, skip: Int = 0): Notification {
         scale = c.resources.displayMetrics.density.coerceIn(2f, 3f)
         val prefs = c.getSharedPreferences("s", Context.MODE_PRIVATE)
         val warm = prefs.getBoolean("warm", false)
@@ -187,6 +309,11 @@ object Notif {
         big.setTextViewText(R.id.wtext, if (heat > 0) "$heat%" else "Mati")
         big.setViewVisibility(R.id.fhalo, if (warm) View.VISIBLE else View.GONE)
         big.setViewVisibility(R.id.wshine, if (warm) View.VISIBLE else View.GONE)
+        // saat ditanya, tombol berhenti menyala merah
+        val asking = DimService.asking
+        big.setViewVisibility(R.id.ask, if (asking) View.VISIBLE else View.GONE)
+        big.setViewVisibility(R.id.ring, if (asking) View.GONE else View.VISIBLE)
+        big.setOnClickPendingIntent(R.id.cancel, act(c, 52, "CANCEL"))
         val mood = when {
             shown < 28 -> "Malam tenang"
             shown < 51 -> "Senja"
@@ -195,13 +322,9 @@ object Notif {
         }
         small.setTextViewText(R.id.title,
             "Kecerahan $shown%" + if (warm) "  •  Hangat $warmth%" else "")
-        big.setImageViewBitmap(R.id.banner, banner(shown))
+        sunset(c, big, sunFrom, level, skip, moving = pop)
         big.setTextViewText(R.id.btitle, "$shown%")
         big.setTextViewText(R.id.bmood, mood)
-        val night = shown < 37
-        big.setViewVisibility(R.id.sun, if (night) View.GONE else View.VISIBLE)
-        big.setViewVisibility(R.id.moon, if (night) View.VISIBLE else View.GONE)
-        big.setViewVisibility(R.id.star, if (night) View.VISIBLE else View.GONE)
         listOf(Triple(R.id.p1, "moon" to "Malam", 25), Triple(R.id.p2, "sunset" to "Senja", 40),
             Triple(R.id.p3, "book" to "Baca", 60), Triple(R.id.p4, "sun" to "Terang", 100))
             .forEachIndexed { n, (id, look, v) ->
@@ -210,9 +333,9 @@ object Notif {
                 big.setViewVisibility(GLOWS[n], if (level == v) View.VISIBLE else View.GONE)
             }
         big.setImageViewBitmap(R.id.pause, round(40, "camera"))
-        big.setImageViewBitmap(R.id.off, round(40, "power", true))
+        big.setImageViewBitmap(R.id.off, if (asking) stopNow() else round(40, "power", true))
         big.setOnClickPendingIntent(R.id.pause, act(c, 1, "SHOT"))
-        big.setOnClickPendingIntent(R.id.off, act(c, 0, "STOP"))
+        big.setOnClickPendingIntent(R.id.off, act(c, 51, "ASK"))
         val open = PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE)

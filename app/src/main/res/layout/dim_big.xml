@@ -2,16 +2,18 @@
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
 <FrameLayout android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@drawable/bg_banner" android:clipToOutline="true">
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/banner" android:scaleType="centerCrop"/>
+<FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/animbox"/>
 <ProgressBar android:id="@+id/clouds" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="false" android:indeterminateDrawable="@drawable/anim_sky"/>
-<FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="end|center_vertical" android:layout_marginEnd="8dp">
-<ProgressBar android:id="@+id/halo" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/pulse_halo" android:indeterminateDuration="1500" android:indeterminateBehavior="cycle"/>
-<ProgressBar android:id="@+id/sun" android:layout_width="28dp" android:layout_height="28dp" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/spin_sun" android:indeterminateDuration="8000" android:indeterminateBehavior="repeat" android:layout_gravity="center"/>
-<ImageView android:id="@+id/moon" android:layout_width="26dp" android:layout_height="26dp" android:layout_gravity="center" android:src="@drawable/moon"/>
-<ProgressBar android:id="@+id/star" android:layout_width="14dp" android:layout_height="14dp" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/pulse_star" android:indeterminateDuration="900" android:indeterminateBehavior="cycle" android:layout_gravity="top|end"/>
-</FrameLayout>
 <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical" android:paddingStart="12dp">
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/btitle" android:textColor="#FFFFFF" android:textSize="18dp" android:maxLines="1" android:includeFontPadding="false" android:textStyle="bold" android:shadowColor="#99000000" android:shadowRadius="4"/>
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/bmood" android:textColor="#FFFFFF" android:textSize="11dp" android:maxLines="1" android:includeFontPadding="false" android:shadowColor="#99000000" android:shadowRadius="4"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/ask" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:background="#F02A1640" android:paddingStart="10dp" android:paddingEnd="6dp" android:visibility="gone">
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Yakin berhenti?" android:textColor="#FFFFFF" android:textSize="13dp" android:textStyle="bold" android:maxLines="1" android:includeFontPadding="false"/>
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Tekan tombol merah lagi" android:textColor="#FFD98A" android:textSize="10dp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+</LinearLayout>
+<TextView android:id="@+id/cancel" android:layout_width="wrap_content" android:layout_height="32dp" android:gravity="center" android:text="Batal" android:textColor="#2A1A56" android:textSize="12dp" android:textStyle="bold" android:paddingStart="12dp" android:paddingEnd="12dp" android:background="@drawable/bg_cancel"/>
 </LinearLayout>
 </FrameLayout>
 <ImageView android:layout_width="40dp" android:layout_height="40dp" android:id="@+id/pause" android:layout_marginStart="6dp"/>

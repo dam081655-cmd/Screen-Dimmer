@@ -18,6 +18,8 @@ class DimService : Service() {
     companion object {
         var running = false
         var live: DimService? = null
+        var asking = false // notifikasi sedang menanyakan "yakin berhenti?"
+        private const val ASK_MS = 5000L
     }
 
     private var shade: View? = null
@@ -29,15 +31,26 @@ class DimService : Service() {
     private val timer = Handler(Looper.getMainLooper())
     private val pauser = Handler(Looper.getMainLooper())
     private val frames = Handler(Looper.getMainLooper())
+    private val asker = Handler(Looper.getMainLooper())
+    private var why = "dimatikan" // alasan berhenti, masuk ke riwayat
     private val prefs by lazy { getSharedPreferences("s", MODE_PRIVATE) }
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
         val action = i?.action
-        if (action == "STOP") {
-            Sound.play(this, "off")
-            prefs.edit().putBoolean("on", false).apply()
-            stopSelf()
-            return START_NOT_STICKY
+        // tombol berhenti di notifikasi: tekan pertama bertanya, tekan kedua berhenti
+        if (action == "ASK" || action == "CANCEL") {
+            if (!running) { stopSelf(); return START_NOT_STICKY }
+            if (action == "ASK" && asking) {
+                asking = false
+                why = "dimatikan"
+                Sound.play(this, "off")
+                prefs.edit().putBoolean("on", false).apply()
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            Sound.play(this, "tap")
+            ask(action == "ASK")
+            return START_STICKY
         }
         if (action == "SHOT") {
             if (!running) { stopSelf(); return START_NOT_STICKY }
@@ -56,6 +69,11 @@ class DimService : Service() {
 
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("dim", "Screen Dimmer", NotificationManager.IMPORTANCE_LOW))
+
+        // tombol lain atau perubahan dari aplikasi membatalkan pertanyaan
+        asking = false
+        asker.removeCallbacksAndMessages(null)
+        why = "dimatikan"
 
         val oldLevel = prefs.getInt("level", 65)
         val oldWarmth = shownWarmth()
@@ -85,9 +103,12 @@ class DimService : Service() {
         // kirim ulang: status terakhir pasti tampil walau update terlalu cepat
         if (!set) frames.postDelayed({ nm.notify(1, Notif.build(this, level)) }, 400)
 
+        // live masih kosong = service baru dibuat, sesi lama yang menggantung ditutup dulu
+        if (live == null && !restore) History.closeStale(this)
         running = true
         live = this
         prefs.edit().putBoolean("on", true).apply()
+        History.note(this, level, shownWarmth())
 
         if (!keep) {
             // mulai baru: hitung ulang timer
@@ -106,7 +127,7 @@ class DimService : Service() {
 
     private fun schedule(end: Long) {
         timer.removeCallbacksAndMessages(null)
-        if (end > 0) timer.postDelayed({ stopSelf() }, (end - System.currentTimeMillis()).coerceAtLeast(0))
+        if (end > 0) timer.postDelayed({ why = "timer habis"; stopSelf() }, (end - System.currentTimeMillis()).coerceAtLeast(0))
     }
 
     // singkirkan lapisan seketika, lalu nyala lagi setelah ms
@@ -138,29 +159,47 @@ class DimService : Service() {
         Toast.makeText(this, "Jeda 8 detik, ambil screenshot sekarang", Toast.LENGTH_SHORT).show()
     }
 
-    // slider di notifikasi meluncur ke posisi baru, sekitar 4 gambar per detik
-    // (Android membuang update notifikasi yang lebih cepat dari itu)
+    private fun ask(on: Boolean) {
+        asking = on
+        frames.removeCallbacksAndMessages(null)
+        asker.removeCallbacksAndMessages(null)
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.notify(1, Notif.build(this, level))
+        if (on) asker.postDelayed({ ask(false) }, ASK_MS)
+    }
+
+    // Slider meluncur ke posisi baru dan matahari di banner ikut naik atau turun.
+    // Banner diputar mulus oleh sistem (ViewFlipper), sedangkan slider dikirim ulang
+    // paling cepat tiap 220 ms karena Android membuang update yang terlalu rapat.
     private fun glide(nm: NotificationManager, fromLevel: Int, fromWarmth: Int) {
         val toLevel = level
         val toWarmth = shownWarmth()
         val cells = maxOf(abs(toLevel - fromLevel), abs(toWarmth - fromWarmth)) / 10
         val steps = cells.coerceIn(1, 3)
+        val gap = 220L
         fun frame(n: Int): Notification {
             val left = 1f - n / steps.toFloat()
             val k = 1f - left * left
             return Notif.build(this, toLevel, true,
                 (fromLevel + (toLevel - fromLevel) * k).roundToInt(),
-                (fromWarmth + (toWarmth - fromWarmth) * k).roundToInt())
+                (fromWarmth + (toWarmth - fromWarmth) * k).roundToInt(),
+                sunFrom = fromLevel, skip = ((n - 1) * gap / Notif.MOVE_MS).toInt())
         }
         startForeground(1, frame(1))
-        for (n in 2..steps) frames.postDelayed({ nm.notify(1, frame(n)) }, (n - 1) * 220L)
-        frames.postDelayed({ nm.notify(1, Notif.build(this, level)) }, (steps - 1) * 220L + 450L)
+        for (n in 2..steps) frames.postDelayed({ nm.notify(1, frame(n)) }, (n - 1) * gap)
+        // setelah animasi selesai, ganti dengan tampilan diam. Dikirim dua kali untuk jaga-jaga
+        val end = Notif.MOVE_MS * Notif.MOVE_FRAMES + 250L
+        for (wait in longArrayOf(end, end + 600L))
+            frames.postDelayed({ nm.notify(1, Notif.build(this, level)) }, wait)
     }
 
     // dipanggil saat izin layar penuh dinyalakan atau dicabut
     fun redraw() {
         if (!running) return
-        if (DimAccess.instance == null && !Settings.canDrawOverlays(this)) stopSelf() else draw()
+        if (DimAccess.instance == null && !Settings.canDrawOverlays(this)) {
+            why = "izin dicabut"
+            stopSelf()
+        } else draw()
     }
 
     private fun draw() {
@@ -213,6 +252,9 @@ class DimService : Service() {
         timer.removeCallbacksAndMessages(null)
         pauser.removeCallbacksAndMessages(null)
         frames.removeCallbacksAndMessages(null)
+        asker.removeCallbacksAndMessages(null)
+        asking = false
+        if (live === this) History.close(this, why) // hanya kalau sempat menyala
         fader?.cancel()
         remove()
         running = false
