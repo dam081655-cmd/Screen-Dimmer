@@ -27,6 +27,8 @@ class Sky(c: Context, private val level: () -> Int, private val warm: () -> Bool
     private var fingerX = 0f
     private var fingerY = 0f
     private var downAt = 0L
+    private var mood = ""
+    private var moodAt = 0L
     // titik warna: malam, senja, sunset, siang
     private val stops = floatArrayOf(0f, 0.28f, 0.6f, 1f)
 
@@ -231,15 +233,23 @@ class Sky(c: Context, private val level: () -> Int, private val warm: () -> Bool
         fill(Color.WHITE)
         p.typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
         p.textSize = h * 0.18f
-        c.drawText("$lv%", 22 * d, h * 0.21f, p)
+        c.drawText("${shown.roundToInt()}%", 22 * d, h * 0.21f, p)
         p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         p.textSize = 15 * d
-        c.drawText(when {
+        val word = when {
             t < 0.2f -> "Malam tenang"
             t < 0.45f -> "Senja"
             t < 0.75f -> "Matahari terbenam"
             else -> "Siang cerah"
-        }, 24 * d, h * 0.21f + 24 * d, p)
+        }
+        // tulisan suasana meluncur masuk saat berganti
+        if (word != mood) {
+            if (mood.isNotEmpty() && motion) moodAt = SystemClock.uptimeMillis()
+            mood = word
+        }
+        val k = ((SystemClock.uptimeMillis() - moodAt) / 400f).coerceIn(0f, 1f)
+        fill(fade(Color.WHITE, k))
+        c.drawText(word, 24 * d - (1 - k) * 18 * d, h * 0.21f + 24 * d, p)
         p.clearShadowLayer()
 
         // slider kecerahan bergaya sunset

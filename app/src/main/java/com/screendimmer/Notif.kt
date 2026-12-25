@@ -15,6 +15,11 @@ object Notif {
         R.id.s6, R.id.s7, R.id.s8, R.id.s9, R.id.s10)
     private val WARM = intArrayOf(R.id.w1, R.id.w2, R.id.w3, R.id.w4, R.id.w5,
         R.id.w6, R.id.w7, R.id.w8, R.id.w9, R.id.w10)
+    private val TRACKS = intArrayOf(R.id.t1, R.id.t2, R.id.t3, R.id.t4, R.id.t5,
+        R.id.t6, R.id.t7, R.id.t8, R.id.t9, R.id.t10)
+    private val WTRACKS = intArrayOf(R.id.wt1, R.id.wt2, R.id.wt3, R.id.wt4, R.id.wt5,
+        R.id.wt6, R.id.wt7, R.id.wt8, R.id.wt9, R.id.wt10)
+    private var scale = 3f // ikut kerapatan layar supaya tajam
     private val cache = HashMap<String, Bitmap>()
 
     private fun act(c: Context, code: Int, action: String, key: String = "level", value: Int = 0) =
@@ -23,9 +28,9 @@ object Notif {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     private fun art(w: Int, h: Int, draw: Canvas.(Paint) -> Unit): Bitmap {
-        val b = Bitmap.createBitmap(w * 2, h * 2, Bitmap.Config.ARGB_8888)
+        val b = Bitmap.createBitmap((w * scale).toInt(), (h * scale).toInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
-        c.scale(2f, 2f)
+        c.scale(scale, scale)
         c.draw(Paint(Paint.ANTI_ALIAS_FLAG))
         return b
     }
@@ -92,69 +97,52 @@ object Notif {
             drawText(label, 28f, 47f, p)
         }
 
-    // potongan slider berujung tumpul; potongan ke-"knob" diberi bulatan
-    private fun cell(n: Int, knob: Int, h: Int, warm: Boolean, moon: Boolean, pop: Boolean): Bitmap {
+    // jalur boleh melebar, bulatan dipisah supaya tidak pernah gepeng
+    private fun track(n: Int, knob: Int, warm: Boolean): Bitmap {
         val on = n <= knob
-        val dot = n == knob
-        return cached("c.$h.$n.$on.$dot.$warm.${dot && moon}.${dot && pop}", 22, h) { p ->
-            val y = h / 2f
-            val left = if (n == 0) 3f else -6f
-            val right = if (n == 9) 19f else 28f
+        return cached("t.$n.$on.$warm", 22, 10) { p ->
             if (on) {
                 val colors = if (warm)
                     intArrayOf(0xFFFFF0B0.toInt(), 0xFFFFB347.toInt(), 0xFFFF5A1E.toInt())
                 else intArrayOf(0xFF8F7BFF.toInt(), 0xFFFF6F7D.toInt(), 0xFFFFE08A.toInt())
                 p.color = Color.BLACK
-                p.shader = LinearGradient(-n * 22f, 0f, (10 - n) * 22f, 0f,
-                    colors, null, Shader.TileMode.CLAMP)
+                p.shader = LinearGradient(-n * 22f, 0f, (10 - n) * 22f, 0f, colors, null, Shader.TileMode.CLAMP)
             } else p.color = 0x40FFFFFF
-            drawRoundRect(left, y - 5, right, y + 5, 5f, 5f, p)
-            p.shader = null
-            if (dot) {
-                if (pop) { p.color = 0x66FFFFFF; drawCircle(11f, y, 11f, p) }
-                p.color = 0xFFFFF4D6.toInt()
-                drawCircle(11f, y, if (pop) 10f else 9f, p)
-                p.color = if (moon) 0xFF4A3C8C.toInt() else 0xFFFF8A2A.toInt()
-                drawCircle(11f, y, 4.5f, p)
-                if (moon) { p.color = 0xFFFFF4D6.toInt(); drawCircle(13f, y - 2, 3.5f, p) }
-            }
+            drawRoundRect(if (n == 0) 3f else -6f, 0f, if (n == 9) 19f else 28f, 10f, 5f, 5f, p)
         }
     }
 
-    // spanduk pemandangan senja bersudut tumpul
-    private fun banner(level: Int, mood: String) = art(220, 48) { p ->
+    private fun thumb(moon: Boolean, pop: Boolean) = cached("k.$moon.$pop", 24, 24) { p ->
+        if (pop) { p.color = 0x66FFFFFF; drawCircle(12f, 12f, 12f, p) }
+        p.color = 0xFFFFF4D6.toInt()
+        drawCircle(12f, 12f, 10f, p)
+        p.color = if (moon) 0xFF4A3C8C.toInt() else 0xFFFF8A2A.toInt()
+        drawCircle(12f, 12f, 5f, p)
+        if (moon) { p.color = 0xFFFFF4D6.toInt(); drawCircle(14f, 10f, 4f, p) }
+    }
+
+    // pemandangan saja, tulisannya pakai TextView biar tajam
+    private fun banner(level: Int) = art(360, 44) { p ->
         val t = (level - 10) / 90f
         val night = t < 0.3f
         val top = (if (night) 0xFF0E1240 else if (t < 0.75f) 0xFF4A2A78 else 0xFF2F76D8).toInt()
         val low = (if (night) 0xFF46397A else if (t < 0.75f) 0xFFFF7A5C else 0xFF9AD0FF).toInt()
-        clipPath(Path().apply { addRoundRect(0f, 0f, 220f, 48f, 18f, 18f, Path.Direction.CW) })
-        p.shader = LinearGradient(0f, 0f, 0f, 48f, top, low, Shader.TileMode.CLAMP)
-        drawRect(0f, 0f, 220f, 48f, p)
+        p.shader = LinearGradient(0f, 0f, 0f, 44f, top, low, Shader.TileMode.CLAMP)
+        drawRect(0f, 0f, 360f, 44f, p)
         p.shader = null
         p.color = if (night) 0xFFF4F1D8.toInt() else 0xFFFFE08A.toInt()
-        val sunY = if (night) 16f else 42f - 30f * t
-        drawCircle(170f, sunY, 11f, p)
-        if (night) { p.color = top; drawCircle(175f, sunY - 4, 9f, p) }
+        val sunY = if (night) 15f else 38f - 26f * t
+        drawCircle(232f, sunY, 10f, p)
+        if (night) { p.color = top; drawCircle(237f, sunY - 4, 8f, p) }
         p.color = 0x992A1450.toInt()
         drawPath(Path().apply {
-            moveTo(0f, 48f); lineTo(0f, 40f); lineTo(70f, 34f); lineTo(100f, 42f)
-            lineTo(140f, 43f); lineTo(198f, 29f); lineTo(220f, 39f); lineTo(220f, 48f); close()
+            moveTo(0f, 44f); lineTo(0f, 34f); lineTo(90f, 30f); lineTo(160f, 39f)
+            lineTo(210f, 40f); lineTo(270f, 26f); lineTo(360f, 37f); lineTo(360f, 44f); close()
         }, p)
-        p.color = 0x88FFFFFF.toInt()
-        p.strokeWidth = 1.5f
-        p.strokeCap = Paint.Cap.ROUND
-        drawLine(154f, 42f, 186f, 42f, p)
-        drawLine(161f, 46f, 179f, 46f, p)
-        p.color = Color.WHITE
-        p.typeface = Typeface.DEFAULT_BOLD
-        p.setShadowLayer(3f, 0f, 1f, 0x99000000.toInt())
-        p.textSize = 19f
-        drawText("$level%", 12f, 23f, p)
-        p.textSize = 10f
-        drawText(mood, 12f, 37f, p)
     }
 
     fun build(c: Context, level: Int, pop: Boolean = false): Notification {
+        scale = c.resources.displayMetrics.density.coerceIn(2f, 3f)
         val prefs = c.getSharedPreferences("s", Context.MODE_PRIVATE)
         val warm = prefs.getBoolean("warm", false)
         val warmth = prefs.getInt("warmth", 40)
@@ -170,13 +158,16 @@ object Notif {
             v.setOnClickPendingIntent(R.id.plus,
                 act(c, 11, "SET", value = (level + 10).coerceAtMost(100)))
             CELLS.forEachIndexed { n, id ->
-                v.setImageViewBitmap(id,
-                    cell(n, knob, if (v === small) 24 else 32, false, level < 35, pop))
+                v.setImageViewBitmap(TRACKS[n], track(n, knob, false))
+                if (n == knob) v.setImageViewBitmap(id, thumb(level < 35, pop))
+                else v.setImageViewResource(id, 0)
                 v.setOnClickPendingIntent(id, act(c, 30 + n, "SET", value = (n + 1) * 10))
             }
         }
         WARM.forEachIndexed { n, id ->
-            big.setImageViewBitmap(id, cell(n, warmKnob, 28, true, false, false))
+            big.setImageViewBitmap(WTRACKS[n], track(n, warmKnob, true))
+            if (n == warmKnob) big.setImageViewBitmap(id, thumb(false, false))
+            else big.setImageViewResource(id, 0)
             big.setOnClickPendingIntent(id, act(c, 40 + n, "WARM", "warmth", (n + 1) * 10))
         }
         big.setImageViewBitmap(R.id.flame, round(30, "flame", warm))
@@ -191,7 +182,9 @@ object Notif {
         }
         small.setTextViewText(R.id.title,
             "Kecerahan $level%" + if (warm) "  •  Hangat $warmth%" else "")
-        big.setImageViewBitmap(R.id.banner, banner(level, mood))
+        big.setImageViewBitmap(R.id.banner, banner(level))
+        big.setTextViewText(R.id.btitle, "$level%")
+        big.setTextViewText(R.id.bmood, mood)
         listOf(Triple(R.id.p1, "moon" to "Malam", 25), Triple(R.id.p2, "sunset" to "Senja", 40),
             Triple(R.id.p3, "book" to "Baca", 60), Triple(R.id.p4, "sun" to "Terang", 100))
             .forEachIndexed { n, (id, look, v) ->

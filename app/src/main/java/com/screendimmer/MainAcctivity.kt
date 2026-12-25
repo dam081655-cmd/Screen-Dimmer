@@ -1,5 +1,7 @@
 package com.screendimmer
 
+import android.animation.ValueAnimator
+import android.view.animation.OvershootInterpolator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -44,7 +46,49 @@ class MainActivity : Activity() {
     private lateinit var powerBtn: TextView
     private val presets = mutableListOf<Triple<TextView, String, Int>>()
 
+    private var intro = true
+    private var shimmer: ValueAnimator? = null
+    private var entering = listOf<View>()
+
+    private fun spring(v: View, from: Float? = null, to: Float = 1f) {
+        if (from != null) { v.scaleX = from; v.scaleY = from }
+        v.animate().scaleX(to).scaleY(to).setStartDelay(0).setDuration(if (to < 1f) 90L else 320L)
+            .setInterpolator(OvershootInterpolator(3f)).start()
+    }
+
+    private fun swap(v: TextView, s: CharSequence) {
+        val changed = v.text.isNotEmpty() && v.text.toString() != s.toString()
+        v.text = s
+        if (changed) spring(v, from = 1.08f)
+    }
+
+    private fun enter() = entering.forEachIndexed { i, v ->
+        v.translationY = dp(28).toFloat()
+        v.animate().alpha(1f).translationY(0f).setStartDelay(i * 90L).setDuration(450)
+            .setInterpolator(OvershootInterpolator(1.2f)).start()
+    }
+
+    // kilau berjalan di judul
+    private fun shine(t: TextView) {
+        shimmer?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) return
+        val w = t.paint.measureText(t.text.toString())
+        val g = LinearGradient(0f, 0f, w / 2, 0f, intArrayOf(ink, amber, ink), null, Shader.TileMode.CLAMP)
+        val m = Matrix()
+        t.paint.shader = g
+        shimmer = ValueAnimator.ofFloat(-w, w * 2.5f).apply {
+            duration = 3200
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener { m.setTranslate(it.animatedValue as Float, 0f); g.setLocalMatrix(m); t.invalidate() }
+            start()
+        }
+    }
+
+    override fun onPause() { shimmer?.pause(); super.onPause() }
+    override fun onDestroy() { shimmer?.cancel(); super.onDestroy() }
+
     override fun onCreate(b: Bundle?) {
+        intro = b == null
         super.onCreate(b)
         level = prefs.getInt("level", 65)
         warm = prefs.getBoolean("warm", false)
@@ -77,6 +121,11 @@ class MainActivity : Activity() {
     private fun tile(s: String, tap: () -> Unit) = text(s, 14f).apply {
         compoundDrawablePadding = dp(6)
         setOnClickListener { tap() }
+        setOnTouchListener { v, e ->
+            if (e.action == MotionEvent.ACTION_DOWN) spring(v, to = 0.94f)
+            else if (e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL) spring(v)
+            false
+        }
     }
 
     private fun row(views: List<View>) = LinearLayout(this).apply {
@@ -95,6 +144,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             addView(text("Screen Dimmer", 21f).apply {
                 typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.START
+                shine(this)
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(status)
         }
@@ -125,18 +175,25 @@ class MainActivity : Activity() {
         }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(controls) }
 
-        setContentView(LinearLayout(this).apply {
+        val main = LinearLayout(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(bg, 0xFF32183F.toInt()))
             setPadding(dp(16), dp(16), dp(32), dp(16))
             addView(sky, LinearLayout.LayoutParams(0, -1, 1f))
             addView(scroll, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = dp(24) })
-        })
+        }
+        val root = FrameLayout(this).apply { addView(main) }
+        if (intro && ValueAnimator.areAnimatorsEnabled()) {
+            entering = listOf<View>(sky) + (0 until controls.childCount).map { controls.getChildAt(it) }
+            entering.forEach { it.alpha = 0f }
+            root.addView(Splash(this) { enter() })
+        }
+        setContentView(root)
         refresh()
     }
 
     private fun toggle(v: TextView, icon: String, name: String, value: String, on: Boolean) {
-        v.text = "$name\n$value"
+        swap(v, "$name\n$value")
         v.background = press(if (on) 0xFF5A3148.toInt() else card)
         v.setCompoundDrawables(Icon(icon, if (on) amber else muted, dp(24)), null, null, null)
     }
@@ -152,12 +209,14 @@ class MainActivity : Activity() {
 
         val full = DimAccess.instance != null
         val tone = if (full) 0xFF5EE0A0.toInt() else amber
-        status.text = if (full) "Layar penuh aktif" else "Aktifkan layar penuh"
+        swap(status, if (full) "Layar penuh aktif" else "Aktifkan layar penuh")
         status.setTextColor(tone)
         status.background = shape((tone and 0x00FFFFFF) or 0x22000000, 20)
 
         for ((b, icon, v) in presets) {
             val on = level == v
+            if (on && !b.isSelected && b.background != null) spring(b, from = 0.88f)
+            b.isSelected = on
             b.background = if (on) glow(18, 0xFFFFD07A, 0xFFFF7A7A) else press(card)
             b.setTextColor(if (on) bg else ink)
             b.setCompoundDrawables(null, Icon(icon, if (on) bg else amber, dp(24)), null, null)
@@ -169,7 +228,7 @@ class MainActivity : Activity() {
         val fg = if (on) ink else bg
         val label = SpannableString(if (on) "   Matikan" else "   Nyalakan")
         label.setSpan(ImageSpan(Icon("power", fg, dp(22)), ImageSpan.ALIGN_BOTTOM), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        powerBtn.text = label
+        swap(powerBtn, label)
         powerBtn.setTextColor(fg)
         powerBtn.background = if (on) glow(30, 0xFF7A2E62, 0xFFC9485B) else glow(30, 0xFFFFD07A, 0xFFFF6F7D)
     }
@@ -229,7 +288,7 @@ class MainActivity : Activity() {
     }
 
     override fun onResume() {
-        super.onResume(); sync()
+        super.onResume(); sync(); shimmer?.resume()
         if (DimService.running) startForegroundService(service().putExtra("keep", true))
     }
 }
