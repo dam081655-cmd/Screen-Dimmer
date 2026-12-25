@@ -1,0 +1,24 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+<aapt:attr name="android:drawable">
+<vector android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+<group android:name="g" android:pivotX="12" android:pivotY="12">
+<path android:name="p" android:pathData="M2.5,12a9.5,9.5 0,1 0,19.0 0a9.5,9.5 0,1 0,-19.0 0z" android:strokeColor="#FFFFE7A8" android:strokeWidth="1.6"/>
+</group>
+</vector>
+</aapt:attr>
+<target android:name="g">
+<aapt:attr name="android:animation">
+<set>
+<objectAnimator android:propertyName="scaleX" android:valueFrom="0.85" android:valueTo="1.24" android:valueType="floatType" android:duration="850" android:repeatCount="infinite" android:repeatMode="restart" android:interpolator="@android:interpolator/linear"/>
+<objectAnimator android:propertyName="scaleY" android:valueFrom="0.85" android:valueTo="1.24" android:valueType="floatType" android:duration="850" android:repeatCount="infinite" android:repeatMode="restart" android:interpolator="@android:interpolator/linear"/>
+</set>
+</aapt:attr>
+</target>
+<target android:name="p">
+<aapt:attr name="android:animation">
+<set>
+<objectAnimator android:propertyName="strokeAlpha" android:valueFrom="1" android:valueTo="0" android:valueType="floatType" android:duration="850" android:repeatCount="infinite" android:repeatMode="restart" android:interpolator="@android:interpolator/linear"/>
+</set>
+</aapt:attr>
+</target>
+</animated-vector>

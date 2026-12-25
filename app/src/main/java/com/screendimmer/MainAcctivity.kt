@@ -10,16 +10,25 @@ import android.text.TextPaint
 import android.text.style.CharacterStyle
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.*
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.PowerManager
+import android.view.ViewGroup
 import android.provider.Settings
 import android.text.SpannableString
 import android.text.Spanned
@@ -56,13 +65,34 @@ class MainActivity : Activity() {
     private val presets = mutableListOf<Triple<TextView, String, Int>>()
 
     private var intro = true
+    private val watch = Handler(Looper.getMainLooper())
     private var shimmer: ValueAnimator? = null
     private var entering = listOf<View>()
 
-    private fun spring(v: View, from: Float? = null, to: Float = 1f) {
+    private fun spring(v: View, from: Float? = null) {
         if (from != null) { v.scaleX = from; v.scaleY = from }
-        v.animate().scaleX(to).scaleY(to).setStartDelay(0).setDuration(if (to > 1f) 110L else 260L)
-            .setInterpolator(DecelerateInterpolator()).start()
+        v.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(320)
+            .setInterpolator(OvershootInterpolator(3.5f)).start()
+    }
+
+    // cincin dan percikan cahaya dari titik sentuh
+    private fun burst(v: View, x: Float, y: Float) {
+        if (!ValueAnimator.areAnimatorsEnabled()) return
+        val root = window.decorView as ViewGroup
+        val at = IntArray(2)
+        v.getLocationInWindow(at)
+        val spark = Burst(at[0] + x, at[1] + y, resources.displayMetrics.density)
+        spark.setBounds(0, 0, root.width, root.height)
+        root.overlay.add(spark)
+        ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 480
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { spark.t = it.animatedValue as Float; spark.invalidateSelf() }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { root.overlay.remove(spark) }
+            })
+            start()
+        }
     }
 
     // huruf melompat bergelombang
@@ -88,9 +118,17 @@ class MainActivity : Activity() {
         }
     }
 
+    // tombol mengempis saat ditekan lalu memantul
     private fun bouncy(v: View) = v.setOnTouchListener { view, e ->
-        if (e.action == MotionEvent.ACTION_DOWN) spring(view, to = 1.06f)
-        else if (e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL) spring(view)
+        when (e.action) {
+            MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.92f).scaleY(0.92f).setStartDelay(0)
+                .setDuration(90).setInterpolator(DecelerateInterpolator()).start()
+            MotionEvent.ACTION_UP -> {
+                spring(view)
+                if (e.x >= 0 && e.y >= 0 && e.x <= view.width && e.y <= view.height) burst(view, e.x, e.y)
+            }
+            MotionEvent.ACTION_CANCEL -> spring(view)
+        }
         false
     }
 
@@ -101,10 +139,13 @@ class MainActivity : Activity() {
         if (changed) spring(v, from = 1.08f)
     }
 
+    // menu masuk: langit mengecil ke ukuran asli, tombol meluncur dari kanan satu per satu
     private fun enter() = entering.forEachIndexed { i, v ->
-        v.translationY = dp(28).toFloat()
-        v.animate().alpha(1f).translationY(0f).setStartDelay(i * 90L).setDuration(450)
-            .setInterpolator(OvershootInterpolator(1.2f)).start()
+        if (i == 0) { v.scaleX = 1.15f; v.scaleY = 1.15f }
+        else { v.translationX = dp(90).toFloat(); v.scaleX = 0.9f; v.scaleY = 0.9f }
+        v.animate().alpha(1f).translationX(0f).scaleX(1f).scaleY(1f)
+            .setStartDelay(150 + i * 80L).setDuration(if (i == 0) 750L else 500L)
+            .setInterpolator(if (i == 0) DecelerateInterpolator(2f) else OvershootInterpolator(1.1f)).start()
     }
 
     // cahaya menyapu tombol
@@ -150,7 +191,11 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() { shimmer?.pause(); super.onPause() }
-    override fun onDestroy() { shimmer?.cancel(); super.onDestroy() }
+    override fun onDestroy() {
+        shimmer?.cancel()
+        watch.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
 
     override fun onCreate(b: Bundle?) {
         intro = b == null
@@ -199,10 +244,13 @@ class MainActivity : Activity() {
     }
 
     private fun build() {
-        sky = Sky(this, { level }, { false }) { Sound.play(this, "tap"); level = it; apply() }
+        sky = Sky(this, { level }, { false }) { Sound.play(this, "tap"); level = it; apply(); autoStart() }
         status = text("", 12f).apply {
             setPadding(dp(14), dp(7), dp(14), dp(7))
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            setOnClickListener {
+                if (DimAccess.instance == null) openAccess("back")
+                else startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
         }
         soundBtn = text("", 12f).apply {
             setPadding(dp(12), dp(7), dp(12), dp(7))
@@ -234,7 +282,7 @@ class MainActivity : Activity() {
 
         presets.clear()
         for ((icon, name, v) in listOf(Triple("moon", "Malam", 25), Triple("sunset", "Senja", 40), Triple("book", "Baca", 60), Triple("sun", "Terang", 100))) {
-            val b = tile(name, "pick") { level = v; apply() }
+            val b = tile(name, "pick") { level = v; apply(); autoStart() }
             b.setPadding(0, dp(12), 0, dp(10))
             presets.add(Triple(b, icon, v))
         }
@@ -345,22 +393,79 @@ class MainActivity : Activity() {
 
     private fun power() {
         if (DimService.running) {
+            prefs.edit().putBoolean("on", false).apply()
             stopService(service()); DimService.running = false
             Sound.play(this, "off")
         } else if (DimAccess.instance == null && !plain) {
-            toast("Aktifkan 'Screen Dimmer layar penuh'. Tahan tombol untuk mode biasa")
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            toast("Aktifkan 'Screen Dimmer layar penuh', nanti otomatis balik ke sini. Tahan tombol untuk mode biasa")
+            openAccess("access")
         } else if (DimAccess.instance == null && !Settings.canDrawOverlays(this)) {
-            toast("Izinkan, lalu tahan tombol Nyalakan lagi")
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-        } else {
-            DimService.running = true
-            startForegroundService(service())
-            Sound.play(this, "on")
-            if (Build.VERSION.SDK_INT >= 33)
-                requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
-        }
+            toast("Izinkan, nanti otomatis balik ke sini")
+            openOverlay()
+        } else begin()
         refresh()
+    }
+
+    private fun begin() {
+        Permit.clear(this)
+        DimService.running = true
+        startForegroundService(service())
+        Sound.play(this, "on")
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+        else keepAlive()
+        refresh()
+    }
+
+    // geser slider atau pilih preset langsung meredupkan, kalau izinnya sudah ada
+    private fun autoStart() {
+        if (!DimService.running && (DimAccess.instance != null || Settings.canDrawOverlays(this))) begin()
+    }
+
+    // minta sekali saja supaya tidak dimatikan penghemat baterai
+    private fun keepAlive() {
+        val power = getSystemService(PowerManager::class.java)
+        if (prefs.getBoolean("askedBattery", false) || power.isIgnoringBatteryOptimizations(packageName)) return
+        prefs.edit().putBoolean("askedBattery", true).apply()
+        runCatching {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        }
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code != 1 || !DimService.running) return
+        startForegroundService(service().putExtra("keep", true)) // tampilkan notifikasi
+        keepAlive()
+    }
+
+    private fun openAccess(kind: String) {
+        Permit.wait(this, kind)
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    private fun openOverlay() {
+        Permit.wait(this, "overlay")
+        startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        watch.removeCallbacksAndMessages(null)
+        var tries = 0
+        watch.postDelayed(object : Runnable {
+            override fun run() {
+                if (Settings.canDrawOverlays(this@MainActivity)) Permit.back(this@MainActivity)
+                else if (++tries < 400) watch.postDelayed(this, 300)
+            }
+        }, 300)
+    }
+
+    // dipanggil saat kembali: lanjutkan yang tadi tertunda karena izin
+    private fun granted() {
+        val kind = Permit.pending(this) ?: return
+        val ok = if (kind == "overlay") Settings.canDrawOverlays(this) else DimAccess.instance != null
+        if (!ok) return
+        Permit.clear(this)
+        watch.removeCallbacksAndMessages(null)
+        if (kind != "back" && !DimService.running) begin() else refresh()
     }
 
     private fun sync() {
@@ -382,6 +487,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume(); sync(); shimmer?.resume()
         if (DimService.running) startForegroundService(service().putExtra("keep", true))
+        granted()
     }
 }
 
@@ -389,42 +495,91 @@ class MainActivity : Activity() {
 class WarmBar(context: Context, private val value: () -> Int,
               private val change: (Int) -> Unit) : View(context) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
     private val d = resources.displayMetrics.density
+    private val tick = Runnable { invalidate() }
     private var touching = false
+    private var shown = -1f
+    private var speed = 0f
+    private var grow = 0f
+    private var downAt = 0L
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         val v = value()
         val mid = h / 2
-        val x = mid + (w - h) * v / 100f
+        val motion = ValueAnimator.areAnimatorsEnabled()
+        val now = SystemClock.uptimeMillis()
+        val time = (now % 600_000) / 1000f
+        // bulatan meluncur dengan sedikit pantulan
+        if (shown < 0 || !motion) { shown = v.toFloat(); speed = 0f }
+        else if (touching) { shown += (v - shown) * 0.5f; speed = 0f }
+        else { speed = (speed + (v - shown) * 0.12f) * 0.7f; shown += speed }
+        val goal = if (touching) 1f else 0f
+        grow = if (motion) grow + (goal - grow) * 0.3f else goal
+        val at = shown.coerceIn(0f, 100f)
+        val x = mid + (w - h) * at / 100f
+
         p.shader = null
         p.color = 0x22FFFFFF
         canvas.drawRoundRect(0f, h * 0.1f, w, h * 0.9f, h, h, p)
-        if (v > 0) {
+        if (at > 0.5f) {
+            val end = x + mid * 0.8f
             p.color = Color.BLACK
             p.shader = LinearGradient(0f, 0f, w, 0f,
                 0xFFFFE9A3.toInt(), 0xFFFF6A1E.toInt(), Shader.TileMode.CLAMP)
-            canvas.drawRoundRect(0f, h * 0.1f, x + mid * 0.8f, h * 0.9f, h, h, p)
+            canvas.drawRoundRect(0f, h * 0.1f, end, h * 0.9f, h, h, p)
+            // kilau mengalir di bagian yang terisi
+            if (motion) {
+                canvas.save()
+                path.reset()
+                path.addRoundRect(0f, h * 0.1f, end, h * 0.9f, h, h, Path.Direction.CW)
+                canvas.clipPath(path)
+                val lx = (time * 0.55f % 1f) * (w + h * 3) - h * 1.5f
+                p.shader = LinearGradient(lx - h, 0f, lx + h, 0f,
+                    intArrayOf(0x00FFFFFF, 0x88FFFFFF.toInt(), 0x00FFFFFF), null, Shader.TileMode.CLAMP)
+                canvas.drawRect(lx - h, 0f, lx + h, h, p)
+                canvas.restore()
+            }
             p.shader = null
         }
-        // bulatan mengembang saat disentuh
-        if (touching) { p.color = 0x55FFFFFF; canvas.drawCircle(x, mid, mid, p) }
+        // cincin cahaya berdenyut dan riak saat disentuh
+        val beat = if (motion) 0.5f + 0.5f * sin(time * 4) else 0f
+        p.color = Color.argb((30 + 40 * beat + 60 * grow).toInt().coerceIn(0, 255), 255, 224, 150)
+        canvas.drawCircle(x, mid, h * (0.42f + 0.06f * beat + 0.14f * grow), p)
+        val age = (now - downAt) / 500f
+        if (motion && age < 1f) {
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 2 * d
+            p.color = Color.argb((200 * (1 - age)).toInt(), 255, 255, 255)
+            canvas.drawCircle(x, mid, h * (0.4f + age), p)
+            p.style = Paint.Style.FILL
+        }
         p.color = 0xFFFFF4D6.toInt()
-        canvas.drawCircle(x, mid, h * (if (touching) 0.44f else 0.36f), p)
+        canvas.drawCircle(x, mid, h * (0.36f + 0.1f * grow), p)
         p.color = 0xFFFF8A1E.toInt()
-        canvas.drawCircle(x, mid, h * 0.14f, p)
+        canvas.drawCircle(x, mid, h * (0.14f + 0.03f * beat), p)
         p.color = Color.WHITE
-        p.textSize = (if (touching) 16 else 13) * d // teks membesar saat disentuh
+        p.textSize = (13 + 3 * grow) * d // teks membesar saat disentuh
         p.textAlign = if (v < 50) Paint.Align.RIGHT else Paint.Align.LEFT
         p.setShadowLayer(4 * d, 0f, d, 0xAA000000.toInt())
         canvas.drawText(if (v > 0) "Kehangatan $v%" else "Geser untuk hangat",
             if (v < 50) w - 16 * d else 16 * d, mid + 5 * d, p)
         p.clearShadowLayer()
+
+        removeCallbacks(tick)
+        if (motion) postDelayed(tick, if (touching || age < 1f || abs(v - shown) > 0.3f) 16L else 33L)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(tick)
+        super.onDetachedFromWindow()
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         parent.requestDisallowInterceptTouchEvent(true)
+        if (e.action == MotionEvent.ACTION_DOWN) downAt = SystemClock.uptimeMillis()
         touching = e.action == MotionEvent.ACTION_DOWN || e.action == MotionEvent.ACTION_MOVE
         if (touching) {
             val v = ((e.x - height / 2f) / (width - height) * 20).roundToInt().coerceIn(0, 20) * 5
@@ -433,6 +588,32 @@ class WarmBar(context: Context, private val value: () -> Int,
         invalidate()
         return true
     }
+}
+
+// percikan saat tombol diklik
+private class Burst(private val x: Float, private val y: Float, private val d: Float) : Drawable() {
+    var t = 0f
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun draw(c: Canvas) {
+        val fade = (1 - t).coerceIn(0f, 1f)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 3 * d * fade
+        p.color = Color.argb((220 * fade).toInt(), 255, 244, 214)
+        c.drawCircle(x, y, (8 + 34 * t) * d, p)
+        p.style = Paint.Style.FILL
+        for (i in 0 until 10) {
+            val a = i * 0.628f
+            val far = (12 + (if (i % 2 == 0) 44 else 30) * t) * d
+            p.color = Color.argb((255 * fade).toInt(), 255, if (i % 2 == 0) 193 else 122, if (i % 2 == 0) 94 else 122)
+            c.drawCircle(x + cos(a) * far, y + sin(a) * far, 3.5f * d * fade, p)
+        }
+    }
+
+    override fun setAlpha(a: Int) { p.alpha = a }
+    override fun setColorFilter(f: ColorFilter?) { p.colorFilter = f }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
 // menggeser satu huruf tanpa mengubah tata letak

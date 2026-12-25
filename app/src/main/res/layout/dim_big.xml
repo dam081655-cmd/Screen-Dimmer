@@ -2,6 +2,7 @@
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
 <FrameLayout android:layout_width="0dp" android:layout_height="44dp" android:layout_weight="1" android:background="@drawable/bg_banner" android:clipToOutline="true">
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/banner" android:scaleType="centerCrop"/>
+<ProgressBar android:id="@+id/clouds" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="false" android:indeterminateDrawable="@drawable/anim_sky"/>
 <FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="end|center_vertical" android:layout_marginEnd="8dp">
 <ProgressBar android:id="@+id/halo" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/pulse_halo" android:indeterminateDuration="1500" android:indeterminateBehavior="cycle"/>
 <ProgressBar android:id="@+id/sun" android:layout_width="28dp" android:layout_height="28dp" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/spin_sun" android:indeterminateDuration="8000" android:indeterminateBehavior="repeat" android:layout_gravity="center"/>
@@ -14,104 +15,146 @@
 </LinearLayout>
 </FrameLayout>
 <ImageView android:layout_width="40dp" android:layout_height="40dp" android:id="@+id/pause" android:layout_marginStart="6dp"/>
-<ImageView android:layout_width="40dp" android:layout_height="40dp" android:id="@+id/off" android:layout_marginStart="6dp"/>
+<FrameLayout android:layout_width="40dp" android:layout_height="40dp" android:layout_marginStart="6dp">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/off"/>
+<ProgressBar android:id="@+id/ring" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_ring"/>
+</FrameLayout>
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="8dp">
 <ImageView android:layout_width="36dp" android:layout_height="36dp" android:id="@+id/minus"/>
-<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:layout_marginEnd="6dp">
+<FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:layout_marginEnd="6dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
 <FrameLayout android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/t1" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/h1" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s1" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/t2" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/h2" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s2" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/t3" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/h3" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s3" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/t4" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/h4" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s4" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/t5" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/h5" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s5" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/t6" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/h6" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s6" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/t7" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/h7" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s7" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/t8" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/h8" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s8" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/t9" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/h9" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s9" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="32dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/t10" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/h10" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/s10" android:scaleType="fitCenter"/>
 </FrameLayout>
 </LinearLayout>
+<ProgressBar android:id="@+id/shine" android:layout_width="match_parent" android:layout_height="10dp" android:indeterminate="true" android:indeterminateOnly="false" android:indeterminateDrawable="@drawable/anim_shine" android:layout_gravity="center_vertical"/>
+</FrameLayout>
 <ImageView android:layout_width="36dp" android:layout_height="36dp" android:id="@+id/plus"/>
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="8dp">
-<ImageView android:layout_width="0dp" android:layout_height="46dp" android:id="@+id/p1" android:layout_weight="1"/>
-<ImageView android:layout_width="0dp" android:layout_height="46dp" android:id="@+id/p2" android:layout_weight="1"/>
-<ImageView android:layout_width="0dp" android:layout_height="46dp" android:id="@+id/p3" android:layout_weight="1"/>
-<ImageView android:layout_width="0dp" android:layout_height="46dp" android:id="@+id/p4" android:layout_weight="1"/>
+<FrameLayout android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/p1"/>
+<ProgressBar android:id="@+id/g1" android:layout_width="34dp" android:layout_height="34dp" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:layout_gravity="top|center_horizontal" android:visibility="gone"/>
+</FrameLayout>
+<FrameLayout android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/p2"/>
+<ProgressBar android:id="@+id/g2" android:layout_width="34dp" android:layout_height="34dp" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:layout_gravity="top|center_horizontal" android:visibility="gone"/>
+</FrameLayout>
+<FrameLayout android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/p3"/>
+<ProgressBar android:id="@+id/g3" android:layout_width="34dp" android:layout_height="34dp" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:layout_gravity="top|center_horizontal" android:visibility="gone"/>
+</FrameLayout>
+<FrameLayout android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/p4"/>
+<ProgressBar android:id="@+id/g4" android:layout_width="34dp" android:layout_height="34dp" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:layout_gravity="top|center_horizontal" android:visibility="gone"/>
+</FrameLayout>
 </LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:layout_marginTop="6dp">
-<ImageView android:layout_width="30dp" android:layout_height="30dp" android:id="@+id/flame"/>
-<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:layout_marginEnd="6dp">
+<FrameLayout android:layout_width="30dp" android:layout_height="30dp">
+<ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/flame"/>
+<ProgressBar android:id="@+id/fhalo" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_flame" android:visibility="gone"/>
+</FrameLayout>
+<FrameLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="6dp" android:layout_marginEnd="6dp">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
 <FrameLayout android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/wt1" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/wh1" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w1" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/wt2" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/wh2" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w2" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/wt3" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/wh3" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w3" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/wt4" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/wh4" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w4" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/wt5" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/wh5" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w5" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/wt6" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/wh6" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w6" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/wt7" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/wh7" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w7" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/wt8" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/wh8" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w8" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/wt9" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/wh9" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w9" android:scaleType="fitCenter"/>
 </FrameLayout>
 <FrameLayout android:layout_width="0dp" android:layout_height="28dp" android:layout_weight="1">
 <ImageView android:layout_width="match_parent" android:layout_height="10dp" android:id="@+id/wt10" android:layout_gravity="center_vertical" android:scaleType="fitXY"/>
+<ProgressBar android:id="@+id/wh10" android:layout_width="match_parent" android:layout_height="match_parent" android:indeterminate="true" android:indeterminateOnly="true" android:indeterminateDrawable="@drawable/anim_pulse" android:visibility="gone"/>
 <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:id="@+id/w10" android:scaleType="fitCenter"/>
 </FrameLayout>
 </LinearLayout>
-<TextView android:layout_width="36dp" android:layout_height="wrap_content" android:id="@+id/wtext" android:textColor="#FFFFFF" android:textSize="11dp" android:maxLines="1" android:includeFontPadding="false" android:gravity="end"/>
+</FrameLayout>
 </LinearLayout>
 </LinearLayout>

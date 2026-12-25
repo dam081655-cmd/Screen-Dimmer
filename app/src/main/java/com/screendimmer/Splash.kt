@@ -7,14 +7,28 @@ import android.content.Context
 import android.graphics.*
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import kotlin.math.hypot
 import kotlin.math.sin
 
-// Layar pembuka: matahari terbit, judul muncul per huruf, lalu memudar.
+// Layar pembuka: matahari terbit, judul muncul per huruf, lalu terbuka melingkar ke menu.
 class Splash(c: Context, private val done: () -> Unit) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val d = resources.displayMetrics.density
     private var t = 0f
+    private var open = 0f // 0 = tertutup, 1 = menu terlihat penuh
+    private val path = Path()
+    private val reveal = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 800
+        interpolator = AccelerateDecelerateInterpolator()
+        addUpdateListener { open = it.animatedValue as Float; invalidate() }
+        addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                (parent as? ViewGroup)?.removeView(this@Splash)
+            }
+        })
+    }
     private val run = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 1600
         interpolator = LinearInterpolator()
@@ -31,13 +45,13 @@ class Splash(c: Context, private val done: () -> Unit) : View(c) {
     override fun onDetachedFromWindow() {
         run.removeAllListeners()
         run.cancel()
+        reveal.removeAllListeners()
+        reveal.cancel()
         super.onDetachedFromWindow()
     }
 
     private fun leave() {
-        animate().alpha(0f).scaleX(1.06f).scaleY(1.06f).setDuration(350).withEndAction {
-            (parent as? ViewGroup)?.removeView(this)
-        }.start()
+        reveal.start()
         done()
     }
 
@@ -52,6 +66,15 @@ class Splash(c: Context, private val done: () -> Unit) : View(c) {
         val cx = w / 2
         val sea = h * 0.46f
         val r = h * 0.13f
+        // lingkaran dari matahari membesar, menu muncul di dalamnya
+        val oy = sea - r * 0.35f
+        val hole = hypot(cx, maxOf(oy, h - oy)) * open
+        c.save()
+        if (open > 0f) {
+            path.reset()
+            path.addCircle(cx, oy, hole, Path.Direction.CW)
+            c.clipOutPath(path)
+        }
         p.shader = LinearGradient(0f, 0f, w, h, 0xFF150E26.toInt(), 0xFF4A1F4E.toInt(), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w, h, p)
         p.shader = null
@@ -95,5 +118,18 @@ class Splash(c: Context, private val done: () -> Unit) : View(c) {
         p.color = 0xFFB3A3C2.toInt()
         c.drawText("Memuat ${(t * 100).toInt()}%", cx, y + 26 * d, p)
         p.textAlign = Paint.Align.LEFT
+        c.restore()
+
+        // tepi bercahaya di lingkaran
+        if (open > 0f) {
+            val fade = 1 - open
+            p.style = Paint.Style.STROKE
+            for ((width, alpha, color) in listOf(Triple(34f, 60, 0xFF7A7A), Triple(16f, 130, 0xFFC15E), Triple(5f, 255, 0xFFF4D6))) {
+                p.strokeWidth = width * d
+                p.color = ((alpha * fade).toInt() shl 24) or color
+                c.drawCircle(cx, oy, hole, p)
+            }
+            p.style = Paint.Style.FILL
+        }
     }
 }

@@ -1,0 +1,55 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+<aapt:attr name="android:drawable">
+<vector android:width="360dp" android:height="44dp" android:viewportWidth="360" android:viewportHeight="44">
+<group android:name="a">
+<path android:pathData="M0,18h34a5,5 0,0 0,-6 -5a9,9 0,0 0,-16 -2a7,7 0,0 0,-12 7z" android:fillColor="#40FFFFFF"/>
+</group>
+<group android:name="b">
+<path android:pathData="M0,30h34a5,5 0,0 0,-6 -5a9,9 0,0 0,-16 -2a7,7 0,0 0,-12 7z" android:fillColor="#2BFFFFFF"/>
+</group>
+<group android:name="birds">
+<group android:name="flap" android:pivotY="12">
+<path android:pathData="M0,12q4,-4 7,0q3,-4 7,0" android:strokeColor="#CC2A1636" android:strokeWidth="1.4" android:strokeLineCap="round"/>
+</group>
+<group android:name="flap2" android:pivotY="19">
+<path android:pathData="M18,19q3,-3 5,0q2,-3 5,0" android:strokeColor="#CC2A1636" android:strokeWidth="1.4" android:strokeLineCap="round"/>
+</group>
+</group>
+</vector>
+</aapt:attr>
+<target android:name="a">
+<aapt:attr name="android:animation">
+<set>
+<objectAnimator android:propertyName="translateX" android:valueFrom="-50" android:valueTo="370" android:valueType="floatType" android:duration="11000" android:repeatCount="infinite" android:repeatMode="restart" android:interpolator="@android:interpolator/linear"/>
+</set>
+</aapt:attr>
+</target>
+<target android:name="b">
+<aapt:attr name="android:animation">
+<set>
+<objectAnimator android:propertyName="translateX" android:valueFrom="120" android:valueTo="540" android:valueType="floatType" android:duration="17000" android:repeatCount="infinite" android:repeatMode="restart" android:interpolator="@android:interpolator/linear"/>
+</set>
+</aapt:attr>
+</target>
+<target android:name="birds">
+<aapt:attr name="android:animation">
+<set>
+<objectAnimator android:propertyName="translateX" android:valueFrom="-40" android:valueTo="400" android:valueType="floatType" android:duration="8000" android:repeatCount="infinite" android:repeatMode="restart" android:interpolator="@android:interpolator/linear"/>
+</set>
+</aapt:attr>
+</target>
+<target android:name="flap">
+<aapt:attr name="android:animation">
+<set>
+<objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="-0.3" android:valueType="floatType" android:duration="260" android:repeatCount="infinite" android:repeatMode="reverse" android:interpolator="@android:interpolator/linear"/>
+</set>
+</aapt:attr>
+</target>
+<target android:name="flap2">
+<aapt:attr name="android:animation">
+<set>
+<objectAnimator android:propertyName="scaleY" android:valueFrom="1" android:valueTo="-0.3" android:valueType="floatType" android:duration="210" android:repeatCount="infinite" android:repeatMode="reverse" android:interpolator="@android:interpolator/linear"/>
+</set>
+</aapt:attr>
+</target>
+</animated-vector>

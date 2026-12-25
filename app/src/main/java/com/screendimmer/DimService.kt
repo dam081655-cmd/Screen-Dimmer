@@ -1,56 +1,180 @@
 package com.screendimmer
 
+import android.animation.ValueAnimator
 import android.app.*
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.*
+import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
+import android.widget.Toast
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class DimService : Service() {
-    companion object { var running = false }
+    companion object {
+        var running = false
+        var live: DimService? = null
+    }
+
     private var shade: View? = null
     private var manager: WindowManager? = null
-    private val handler = Handler(Looper.getMainLooper())
-    private val shrink = Handler(Looper.getMainLooper())
+    private var color = Color.TRANSPARENT
+    private var level = 65
+    private var paused = false
+    private var fader: ValueAnimator? = null
+    private val timer = Handler(Looper.getMainLooper())
+    private val pauser = Handler(Looper.getMainLooper())
+    private val frames = Handler(Looper.getMainLooper())
+    private val prefs by lazy { getSharedPreferences("s", MODE_PRIVATE) }
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
-        if (i?.action == "STOP") Sound.play(this, "off")
-        if (i == null || i.action == "STOP") { stopSelf(); return START_NOT_STICKY }
-        if (i.action == "PAUSE") {
-            Sound.play(this, "tap")
-            shade?.visibility = View.INVISIBLE
-            handler.postDelayed({ shade?.visibility = View.VISIBLE }, 8000)
+        val action = i?.action
+        if (action == "STOP") {
+            Sound.play(this, "off")
+            prefs.edit().putBoolean("on", false).apply()
+            stopSelf()
             return START_NOT_STICKY
         }
+        if (action == "SHOT") {
+            if (!running) { stopSelf(); return START_NOT_STICKY }
+            screenshot()
+            return START_STICKY
+        }
+        // i == null: dihidupkan lagi oleh Android setelah dimatikan di latar belakang
+        val restore = i == null
+        val endAt = prefs.getLong("endAt", 0)
+        val expired = endAt > 0 && endAt <= System.currentTimeMillis()
+        val allowed = Settings.canDrawOverlays(this) || Permit.accessEnabled(this)
+        if (restore && (!prefs.getBoolean("on", false) || expired || !allowed)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("dim", "Screen Dimmer", NotificationManager.IMPORTANCE_LOW))
-        val prefs = getSharedPreferences("s", MODE_PRIVATE)
+
+        val oldLevel = prefs.getInt("level", 65)
+        val oldWarmth = shownWarmth()
         // "SET" dan "WARM" ditekan dari notifikasi
-        val set = i.action == "SET" || i.action == "WARM"
-        if (i.action == "SET") prefs.edit().putInt("level", i.getIntExtra("level", 65)).apply()
-        if (i.action == "WARM") {
+        val set = action == "SET" || action == "WARM"
+        if (action == "SET") prefs.edit().putInt("level", i.getIntExtra("level", 65)).apply()
+        if (action == "WARM") {
             val w = i.getIntExtra("warmth", 0)
             val edit = prefs.edit().putBoolean("warm", w > 0)
             if (w > 0) edit.putInt("warmth", w)
             edit.apply()
         }
-        if (set) Sound.play(this, if (i.action == "SET") "pick" else "tap")
-        val level = if (set) prefs.getInt("level", 65) else i.getIntExtra("level", 65)
-        startForeground(1, Notif.build(this, level, set))
-        shrink.removeCallbacksAndMessages(null)
-        // kirim ulang: bulatan mengecil lagi dan status terakhir pasti tampil
-        shrink.postDelayed({ nm.notify(1, Notif.build(this, level)) }, 400)
+        if (set) Sound.play(this, if (action == "SET") "pick" else "tap")
+        level = if (set || restore) prefs.getInt("level", 65) else i!!.getIntExtra("level", 65)
 
+        val fresh = !running
+        val keep = restore || set || i!!.getBooleanExtra("keep", false)
+        frames.removeCallbacksAndMessages(null)
+        try {
+            if (set) glide(nm, oldLevel, oldWarmth) else startForeground(1, Notif.build(this, level))
+        } catch (e: Exception) {
+            // Android bisa menolak saat dihidupkan ulang dari latar belakang
+            if (!restore) throw e
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        // kirim ulang: status terakhir pasti tampil walau update terlalu cepat
+        if (!set) frames.postDelayed({ nm.notify(1, Notif.build(this, level)) }, 400)
+
+        running = true
+        live = this
+        prefs.edit().putBoolean("on", true).apply()
+
+        if (!keep) {
+            // mulai baru: hitung ulang timer
+            unpause()
+            val minutes = i!!.getIntExtra("minutes", 0)
+            val end = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
+            prefs.edit().putLong("endAt", end).apply()
+            schedule(end)
+        } else if (fresh) schedule(endAt)
+
+        draw()
+        return START_STICKY
+    }
+
+    private fun shownWarmth() = if (prefs.getBoolean("warm", false)) prefs.getInt("warmth", 40) else 0
+
+    private fun schedule(end: Long) {
+        timer.removeCallbacksAndMessages(null)
+        if (end > 0) timer.postDelayed({ stopSelf() }, (end - System.currentTimeMillis()).coerceAtLeast(0))
+    }
+
+    // singkirkan lapisan seketika, lalu nyala lagi setelah ms
+    fun pause(ms: Long) {
+        paused = true
+        fader?.cancel()
+        color = Color.TRANSPARENT
+        shade?.setBackgroundColor(color)
+        pauser.removeCallbacksAndMessages(null)
+        pauser.postDelayed({ paused = false; redraw() }, ms)
+    }
+
+    private fun unpause() {
+        pauser.removeCallbacksAndMessages(null)
+        paused = false
+    }
+
+    // tombol kamera di notifikasi
+    private fun screenshot() {
+        Sound.play(this, "tap")
+        val access = DimAccess.instance
+        if (access == null || Build.VERSION.SDK_INT < 28) return manualShot()
+        pause(10_000)
+        access.shoot { taken -> if (taken) pause(1500) else manualShot() }
+    }
+
+    private fun manualShot() {
+        pause(8000)
+        Toast.makeText(this, "Jeda 8 detik, ambil screenshot sekarang", Toast.LENGTH_SHORT).show()
+    }
+
+    // slider di notifikasi meluncur ke posisi baru, sekitar 4 gambar per detik
+    // (Android membuang update notifikasi yang lebih cepat dari itu)
+    private fun glide(nm: NotificationManager, fromLevel: Int, fromWarmth: Int) {
+        val toLevel = level
+        val toWarmth = shownWarmth()
+        val cells = maxOf(abs(toLevel - fromLevel), abs(toWarmth - fromWarmth)) / 10
+        val steps = cells.coerceIn(1, 3)
+        fun frame(n: Int): Notification {
+            val left = 1f - n / steps.toFloat()
+            val k = 1f - left * left
+            return Notif.build(this, toLevel, true,
+                (fromLevel + (toLevel - fromLevel) * k).roundToInt(),
+                (fromWarmth + (toWarmth - fromWarmth) * k).roundToInt())
+        }
+        startForeground(1, frame(1))
+        for (n in 2..steps) frames.postDelayed({ nm.notify(1, frame(n)) }, (n - 1) * 220L)
+        frames.postDelayed({ nm.notify(1, Notif.build(this, level)) }, (steps - 1) * 220L + 450L)
+    }
+
+    // dipanggil saat izin layar penuh dinyalakan atau dicabut
+    fun redraw() {
+        if (!running) return
+        if (DimAccess.instance == null && !Settings.canDrawOverlays(this)) stopSelf() else draw()
+    }
+
+    private fun draw() {
         val dim = (100 - level) / 90f
         val warmth = prefs.getInt("warmth", 40)
         val tint = if (prefs.getBoolean("warm", false)) warmth / 100f * 0.45f else 0f
         val a = 1 - (1 - dim) * (1 - tint)
         val k = if (a > 0) tint / a else 0f
-        // ukuran dilebihkan supaya tetap penuh saat layar diputar
+        val target = if (paused) Color.TRANSPARENT
+            else Color.argb((a * 255).toInt(), (255 * k).toInt(), (147 * k).toInt(), (41 * k).toInt())
+
         val access = DimAccess.instance
+        if (access == null && !Settings.canDrawOverlays(this)) { remove(); return }
+        // ukuran dilebihkan supaya tetap penuh saat layar diputar
         val m = resources.displayMetrics
         val side = maxOf(m.widthPixels, m.heightPixels) * 2
         val lp = LayoutParams(side, side,
@@ -67,34 +191,38 @@ class DimService : Service() {
 
         val wm = (access ?: this).getSystemService(WindowManager::class.java)
         // kalau mode berganti, buat ulang lapisannya
-        if (shade != null && manager !== wm) { remove(); shade = null }
+        if (shade != null && manager !== wm) remove()
         manager = wm
-        val view = shade ?: View(access ?: this)
-        view.setBackgroundColor(Color.argb((a * 255).toInt(), (255 * k).toInt(), (147 * k).toInt(), (41 * k).toInt()))
-        if (shade == null) wm.addView(view, lp) else wm.updateViewLayout(view, lp)
-        shade = view
-        running = true
+        val old = shade
+        val view = old ?: View(access ?: this).apply { setBackgroundColor(color) }
+        runCatching { if (old == null) wm.addView(view, lp) else wm.updateViewLayout(view, lp) }
+            .onSuccess { shade = view; fade(view, target) }
+    }
 
-        // timer tidak diulang kalau cuma kembali membuka aplikasi
-        if (!set && !i.getBooleanExtra("keep", false)) {
-            handler.removeCallbacksAndMessages(null)
-            view.visibility = View.VISIBLE
-            val minutes = i.getIntExtra("minutes", 0)
-            if (minutes > 0) handler.postDelayed({ stopSelf() }, minutes * 60_000L)
+    // gelap terang berubah halus, tidak meloncat
+    private fun fade(view: View, target: Int) {
+        fader?.cancel()
+        fader = ValueAnimator.ofArgb(color, target).apply {
+            duration = 260
+            addUpdateListener { color = it.animatedValue as Int; view.setBackgroundColor(color) }
+            start()
         }
-        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        shrink.removeCallbacksAndMessages(null)
+        timer.removeCallbacksAndMessages(null)
+        pauser.removeCallbacksAndMessages(null)
+        frames.removeCallbacksAndMessages(null)
+        fader?.cancel()
         remove()
-        shade = null
         running = false
+        live = null
+        prefs.edit().putBoolean("on", false).apply()
     }
 
     private fun remove() {
         shade?.let { runCatching { manager?.removeView(it) } }
+        shade = null
     }
 
     override fun onBind(i: Intent?): IBinder? = null

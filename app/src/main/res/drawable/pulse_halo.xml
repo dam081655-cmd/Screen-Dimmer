@@ -1,3 +1,0 @@
-<scale xmlns:android="http://schemas.android.com/apk/res/android" android:scaleWidth="55%" android:scaleHeight="55%" android:scaleGravity="center">
-<shape android:shape="oval"><solid android:color="#40FFE08A"/></shape>
-</scale>

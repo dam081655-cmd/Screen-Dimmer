@@ -64,6 +64,12 @@ class Icon(private val kind: String, private val color: Int, size: Int) : Drawab
                 c.drawArc(RectF(4f, 4f, 20f, 21f), -50f, 280f, false, p)
                 c.drawLine(12f, 2f, 12f, 11f, p)
             }
+            "camera" -> {
+                line()
+                c.drawRoundRect(RectF(3f, 7f, 21f, 20f), 3f, 3f, p)
+                c.drawPath(Path().apply { moveTo(8f, 7f); lineTo(10f, 4f); lineTo(14f, 4f); lineTo(16f, 7f) }, p)
+                c.drawCircle(12f, 13.5f, 3.5f, p)
+            }
             "dot" -> { fill(); c.drawCircle(12f, 12f, 6f, p) }
         }
         c.restore()

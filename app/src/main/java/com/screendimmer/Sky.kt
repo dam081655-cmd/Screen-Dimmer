@@ -6,6 +6,7 @@ import android.graphics.*
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -20,6 +21,7 @@ class Sky(c: Context, private val level: () -> Int, private val warm: () -> Bool
     private var startY = 0f
     private var startLevel = 0
     private var shown = -1f
+    private var speed = 0f
     private var onBar = false
     private var onTrack = false
     private var touching = false
@@ -54,10 +56,13 @@ class Sky(c: Context, private val level: () -> Int, private val warm: () -> Bool
         val u = minOf(w, h)
         val lv = level()
         val motion = ValueAnimator.areAnimatorsEnabled()
-        shown = if (shown < 0 || !motion) lv.toFloat() else shown + (lv - shown) * (if (touching) 0.6f else 0.2f)
+        // mengikuti jari dengan cepat, memantul halus saat pilih preset
+        if (shown < 0 || !motion) { shown = lv.toFloat(); speed = 0f }
+        else if (touching) { shown += (lv - shown) * 0.6f; speed = 0f }
+        else { speed = (speed + (lv - shown) * 0.09f) * 0.72f; shown += speed }
         val goal = if (touching) 1f else 0f
         grow = if (!motion) goal else grow + (goal - grow) * 0.28f
-        val t = (shown - 10) / 90f
+        val t = (shown.coerceIn(10f, 100f) - 10) / 90f
         val time = if (motion) (SystemClock.uptimeMillis() % 600_000) / 1000f else 0f
         val sea = h * 0.64f
         c.save()
@@ -233,7 +238,7 @@ class Sky(c: Context, private val level: () -> Int, private val warm: () -> Bool
         fill(Color.WHITE)
         p.typeface = Typeface.create("sans-serif-thin", Typeface.NORMAL)
         p.textSize = h * 0.18f
-        c.drawText("${shown.roundToInt()}%", 22 * d, h * 0.21f, p)
+        c.drawText("${shown.coerceIn(10f, 100f).roundToInt()}%", 22 * d, h * 0.21f, p)
         p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         p.textSize = 15 * d
         val word = when {
@@ -262,6 +267,24 @@ class Sky(c: Context, private val level: () -> Int, private val warm: () -> Bool
             intArrayOf(0xFF5B4BB7.toInt(), 0xFFFF6F7D.toInt(), 0xFFFFB45E.toInt(), 0xFFFFE9A3.toInt()),
             floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP))
         c.drawRoundRect(cx - 17 * d, ky - 17 * d, cx + 17 * d, bot, 17 * d, 17 * d, p)
+        // gelembung dan kilau naik di dalam slider
+        if (motion) {
+            c.save()
+            path.reset()
+            path.addRoundRect(cx - 17 * d, ky - 17 * d, cx + 17 * d, bot, 17 * d, 17 * d, Path.Direction.CW)
+            c.clipPath(path)
+            val span = bot - ky + 17 * d
+            val gy = bot + 24 * d - (time * 0.6f % 1f) * (span + 48 * d)
+            shade(LinearGradient(0f, gy - 20 * d, 0f, gy + 20 * d,
+                intArrayOf(0x00FFFFFF, 0x77FFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP))
+            c.drawRect(cx - 17 * d, gy - 20 * d, cx + 17 * d, gy + 20 * d, p)
+            for (i in 0..6) {
+                val k = (time * (0.3f + i % 3 * 0.08f) + i * 0.143f) % 1f
+                fill(fade(Color.WHITE, 0.6f * (1 - k)))
+                c.drawCircle(cx + sin(time * 2 + i * 2) * 9 * d, bot - k * span, (1.5f + i % 3) * d, p)
+            }
+            c.restore()
+        }
         // bulatan mengembang saat disentuh
         fill(fade(Color.WHITE, 0.22f * grow)); c.drawCircle(cx, ky, 19 * d * (1 + 1.2f * grow), p)
         c.save()
@@ -317,7 +340,7 @@ class Sky(c: Context, private val level: () -> Int, private val warm: () -> Bool
         c.restore()
 
         removeCallbacks(tick)
-        if (motion) postDelayed(tick, if (touching || grow > 0.02f) 16L else 33L)
+        if (motion) postDelayed(tick, if (touching || grow > 0.02f || abs(lv - shown) > 0.3f) 16L else 33L)
     }
 
     private fun palm(c: Canvas, x: Float, y: Float, s: Float, color: Int, time: Float) {

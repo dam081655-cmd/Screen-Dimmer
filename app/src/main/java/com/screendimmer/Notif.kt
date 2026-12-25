@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.*
 import android.graphics.drawable.Icon as SysIcon
 import android.os.Build
+import android.view.View
 import android.widget.RemoteViews
 
 // Notifikasi sunset. Semua gambar digambar di sini.
@@ -19,6 +20,11 @@ object Notif {
         R.id.t6, R.id.t7, R.id.t8, R.id.t9, R.id.t10)
     private val WTRACKS = intArrayOf(R.id.wt1, R.id.wt2, R.id.wt3, R.id.wt4, R.id.wt5,
         R.id.wt6, R.id.wt7, R.id.wt8, R.id.wt9, R.id.wt10)
+    private val HALOS = intArrayOf(R.id.h1, R.id.h2, R.id.h3, R.id.h4, R.id.h5,
+        R.id.h6, R.id.h7, R.id.h8, R.id.h9, R.id.h10)
+    private val WHALOS = intArrayOf(R.id.wh1, R.id.wh2, R.id.wh3, R.id.wh4, R.id.wh5,
+        R.id.wh6, R.id.wh7, R.id.wh8, R.id.wh9, R.id.wh10)
+    private val GLOWS = intArrayOf(R.id.g1, R.id.g2, R.id.g3, R.id.g4)
     private var scale = 3f // ikut kerapatan layar supaya tajam
     private val cache = HashMap<String, Bitmap>()
 
@@ -141,15 +147,18 @@ object Notif {
         }, p)
     }
 
-    fun build(c: Context, level: Int, pop: Boolean = false): Notification {
+    // level = nilai tujuan (dipakai tombol), shown/warmShown = posisi yang sedang digambar
+    fun build(c: Context, level: Int, pop: Boolean = false, shown: Int = level,
+              warmShown: Int? = null): Notification {
         scale = c.resources.displayMetrics.density.coerceIn(2f, 3f)
         val prefs = c.getSharedPreferences("s", Context.MODE_PRIVATE)
         val warm = prefs.getBoolean("warm", false)
         val warmth = prefs.getInt("warmth", 40)
         val small = RemoteViews(c.packageName, R.layout.dim_small)
         val big = RemoteViews(c.packageName, R.layout.dim_big)
-        val knob = ((level - 5) / 10).coerceIn(0, 9)
-        val warmKnob = if (warm) ((warmth - 5) / 10).coerceIn(0, 9) else -1
+        val knob = ((shown - 5) / 10).coerceIn(0, 9)
+        val heat = warmShown ?: if (warm) warmth else 0
+        val warmKnob = if (heat > 0) ((heat - 5) / 10).coerceIn(0, 9) else -1
         for (v in listOf(small, big)) {
             v.setImageViewBitmap(R.id.minus, round(36, "minus"))
             v.setImageViewBitmap(R.id.plus, round(36, "plus"))
@@ -159,8 +168,9 @@ object Notif {
                 act(c, 11, "SET", value = (level + 10).coerceAtMost(100)))
             CELLS.forEachIndexed { n, id ->
                 v.setImageViewBitmap(TRACKS[n], track(n, knob, false))
-                if (n == knob) v.setImageViewBitmap(id, thumb(level < 35, pop))
+                if (n == knob) v.setImageViewBitmap(id, thumb(shown < 35, pop))
                 else v.setImageViewResource(id, 0)
+                v.setViewVisibility(HALOS[n], if (n == knob) View.VISIBLE else View.GONE)
                 v.setOnClickPendingIntent(id, act(c, 30 + n, "SET", value = (n + 1) * 10))
             }
         }
@@ -168,36 +178,40 @@ object Notif {
             big.setImageViewBitmap(WTRACKS[n], track(n, warmKnob, true))
             if (n == warmKnob) big.setImageViewBitmap(id, thumb(false, false))
             else big.setImageViewResource(id, 0)
+            big.setViewVisibility(WHALOS[n], if (n == warmKnob) View.VISIBLE else View.GONE)
             big.setOnClickPendingIntent(id, act(c, 40 + n, "WARM", "warmth", (n + 1) * 10))
         }
         big.setImageViewBitmap(R.id.flame, round(30, "flame", warm))
         big.setOnClickPendingIntent(R.id.flame,
             act(c, 50, "WARM", "warmth", if (warm) 0 else maxOf(warmth, 20)))
-        big.setTextViewText(R.id.wtext, if (warm) "$warmth%" else "Mati")
+        big.setTextViewText(R.id.wtext, if (heat > 0) "$heat%" else "Mati")
+        big.setViewVisibility(R.id.fhalo, if (warm) View.VISIBLE else View.GONE)
+        big.setViewVisibility(R.id.wshine, if (warm) View.VISIBLE else View.GONE)
         val mood = when {
-            level < 28 -> "Malam tenang"
-            level < 51 -> "Senja"
-            level < 78 -> "Matahari terbenam"
+            shown < 28 -> "Malam tenang"
+            shown < 51 -> "Senja"
+            shown < 78 -> "Matahari terbenam"
             else -> "Siang cerah"
         }
         small.setTextViewText(R.id.title,
-            "Kecerahan $level%" + if (warm) "  •  Hangat $warmth%" else "")
-        big.setImageViewBitmap(R.id.banner, banner(level))
-        big.setTextViewText(R.id.btitle, "$level%")
+            "Kecerahan $shown%" + if (warm) "  •  Hangat $warmth%" else "")
+        big.setImageViewBitmap(R.id.banner, banner(shown))
+        big.setTextViewText(R.id.btitle, "$shown%")
         big.setTextViewText(R.id.bmood, mood)
-        val night = level < 37
-        big.setViewVisibility(R.id.sun, if (night) android.view.View.GONE else android.view.View.VISIBLE)
-        big.setViewVisibility(R.id.moon, if (night) android.view.View.VISIBLE else android.view.View.GONE)
-        big.setViewVisibility(R.id.star, if (night) android.view.View.VISIBLE else android.view.View.GONE)
+        val night = shown < 37
+        big.setViewVisibility(R.id.sun, if (night) View.GONE else View.VISIBLE)
+        big.setViewVisibility(R.id.moon, if (night) View.VISIBLE else View.GONE)
+        big.setViewVisibility(R.id.star, if (night) View.VISIBLE else View.GONE)
         listOf(Triple(R.id.p1, "moon" to "Malam", 25), Triple(R.id.p2, "sunset" to "Senja", 40),
             Triple(R.id.p3, "book" to "Baca", 60), Triple(R.id.p4, "sun" to "Terang", 100))
             .forEachIndexed { n, (id, look, v) ->
                 big.setImageViewBitmap(id, preset(look.first, look.second, level == v))
                 big.setOnClickPendingIntent(id, act(c, 20 + n, "SET", value = v))
+                big.setViewVisibility(GLOWS[n], if (level == v) View.VISIBLE else View.GONE)
             }
-        big.setImageViewBitmap(R.id.pause, round(40, "pause"))
+        big.setImageViewBitmap(R.id.pause, round(40, "camera"))
         big.setImageViewBitmap(R.id.off, round(40, "power", true))
-        big.setOnClickPendingIntent(R.id.pause, act(c, 1, "PAUSE"))
+        big.setOnClickPendingIntent(R.id.pause, act(c, 1, "SHOT"))
         big.setOnClickPendingIntent(R.id.off, act(c, 0, "STOP"))
         val open = PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
