@@ -1,1 +1,61 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"  android:background="@drawable/bg_notif" android:padding="4dp" android:gravity="center_vertical"><ImageView android:layout_width="40dp" android:layout_height="40dp"  android:src="@drawable/ic_minus" android:id="@+id/minus" android:padding="8dp" android:background="@drawable/bg_btn" android:contentDescription="Kurangi"></ImageView><LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"  android:orientation="vertical" android:layout_weight="1" android:layout_marginStart="10dp" android:layout_marginEnd="10dp"><TextView android:layout_width="wrap_content" android:layout_height="wrap_content"  android:text="Kecerahan" android:textSize="11sp" android:textColor="#FFFFFF" android:id="@+id/title"></TextView><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"  android:orientation="horizontal"><ImageView android:layout_width="0dp" android:layout_height="24dp"  android:id="@+id/s1" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="10%"></ImageView><ImageView android:layout_width="0dp" android:layout_height="24dp"  android:id="@+id/s2" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="20%"></ImageView><ImageView android:layout_width="0dp" android:layout_height="24dp"  android:id="@+id/s3" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="30%"></ImageView><ImageView android:layout_width="0dp" android:layout_height="24dp"  android:id="@+id/s4" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="40%"></ImageView><ImageView android:layout_width="0dp" android:layout_height="24dp"  android:id="@+id/s5" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="50%"></ImageView><ImageView android:layout_width="0dp" android:layout_height="24dp"  android:id="@+id/s6" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="60%"></ImageView><ImageView android:layout_width="0dp" android:layout_height="24dp"  android:id="@+id/s7" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="70%"></ImageView><ImageView android:layout_width="0dp" android:layout_height="24dp"  android:id="@+id/s8" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="80%"></ImageView><ImageView android:layout_width="0dp" android:layout_height="24dp"  android:id="@+id/s9" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="90%"></ImageView><ImageView android:layout_width="0dp" android:layout_height="24dp"  android:id="@+id/s10" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="100%"></ImageView></LinearLayout></LinearLayout><ImageView android:layout_width="40dp" android:layout_height="40dp"  android:src="@drawable/ic_plus" android:id="@+id/plus" android:padding="8dp" android:background="@drawable/bg_btn" android:contentDescription="Tambah"></ImageView></LinearLayout>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:padding="4dp"
+    android:background="#4A2466">
+<ImageView android:layout_width="40dp" android:layout_height="40dp"
+    android:id="@+id/minus"/>
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:layout_marginStart="8dp"
+    android:layout_marginEnd="8dp">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+    android:id="@+id/title"
+    android:textColor="#FFFFFF"
+    android:textSize="11sp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+<ImageView android:layout_width="0dp" android:layout_height="24dp"
+    android:id="@+id/s1"
+    android:layout_weight="1"
+    android:scaleType="fitXY"/>
+<ImageView android:layout_width="0dp" android:layout_height="24dp"
+    android:id="@+id/s2"
+    android:layout_weight="1"
+    android:scaleType="fitXY"/>
+<ImageView android:layout_width="0dp" android:layout_height="24dp"
+    android:id="@+id/s3"
+    android:layout_weight="1"
+    android:scaleType="fitXY"/>
+<ImageView android:layout_width="0dp" android:layout_height="24dp"
+    android:id="@+id/s4"
+    android:layout_weight="1"
+    android:scaleType="fitXY"/>
+<ImageView android:layout_width="0dp" android:layout_height="24dp"
+    android:id="@+id/s5"
+    android:layout_weight="1"
+    android:scaleType="fitXY"/>
+<ImageView android:layout_width="0dp" android:layout_height="24dp"
+    android:id="@+id/s6"
+    android:layout_weight="1"
+    android:scaleType="fitXY"/>
+<ImageView android:layout_width="0dp" android:layout_height="24dp"
+    android:id="@+id/s7"
+    android:layout_weight="1"
+    android:scaleType="fitXY"/>
+<ImageView android:layout_width="0dp" android:layout_height="24dp"
+    android:id="@+id/s8"
+    android:layout_weight="1"
+    android:scaleType="fitXY"/>
+<ImageView android:layout_width="0dp" android:layout_height="24dp"
+    android:id="@+id/s9"
+    android:layout_weight="1"
+    android:scaleType="fitXY"/>
+<ImageView android:layout_width="0dp" android:layout_height="24dp"
+    android:id="@+id/s10"
+    android:layout_weight="1"
+    android:scaleType="fitXY"/>
+</LinearLayout>
+</LinearLayout>
+<ImageView android:layout_width="40dp" android:layout_height="40dp"
+    android:id="@+id/plus"/>
+</LinearLayout>
