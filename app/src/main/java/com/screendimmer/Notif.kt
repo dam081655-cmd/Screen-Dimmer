@@ -146,8 +146,8 @@ object Notif {
         val prefs = c.getSharedPreferences("s", Context.MODE_PRIVATE)
         val warm = prefs.getBoolean("warm", false)
         val warmth = prefs.getInt("warmth", 40)
-        val small = RemoteViews(c.packageName, R.layout.notif_small)
-        val big = RemoteViews(c.packageName, R.layout.notif_big)
+        val small = RemoteViews(c.packageName, R.layout.dim_small)
+        val big = RemoteViews(c.packageName, R.layout.dim_big)
         val knob = ((level - 5) / 10).coerceIn(0, 9)
         val warmKnob = if (warm) ((warmth - 5) / 10).coerceIn(0, 9) else -1
         for (v in listOf(small, big)) {
