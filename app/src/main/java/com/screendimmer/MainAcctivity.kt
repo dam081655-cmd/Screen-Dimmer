@@ -21,10 +21,10 @@ import android.view.WindowManager
 import android.widget.*
 
 class MainActivity : Activity() {
-    private val bg = 0xFF0D101C.toInt()
-    private val card = 0xFF1A1F33.toInt()
-    private val ink = 0xFFF2F4FA.toInt()
-    private val muted = 0xFF8C94AD.toInt()
+    private val bg = 0xFF150E26.toInt()
+    private val card = 0xFF2A1D42.toInt()
+    private val ink = 0xFFFFF4EC.toInt()
+    private val muted = 0xFFB3A3C2.toInt()
     private val amber = 0xFFFFC15E.toInt()
 
     private var level = 65
@@ -55,11 +55,16 @@ class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun shape(color: Int, radius: Int = 18) = GradientDrawable().apply {
-        setColor(color); cornerRadius = dp(radius).toFloat()
+        setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), 0x1FFFFFFF)
     }
 
     private fun press(color: Int, radius: Int = 18) =
         RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), shape(color, radius), null)
+
+    private fun glow(radius: Int, vararg colors: Long) = RippleDrawable(
+        ColorStateList.valueOf(0x40FFFFFF),
+        GradientDrawable(GradientDrawable.Orientation.TL_BR, IntArray(colors.size) { colors[it].toInt() })
+            .apply { cornerRadius = dp(radius).toFloat() }, null)
 
     private fun text(s: String, size: Float) = TextView(this).apply {
         text = s; textSize = size; setTextColor(ink); gravity = Gravity.CENTER
@@ -77,7 +82,7 @@ class MainActivity : Activity() {
     }
 
     private fun build() {
-        sky = Sky(this)
+        sky = Sky(this, { level }, { warm }) { level = it; apply() }
         status = text("", 12f).apply {
             setPadding(dp(14), dp(7), dp(14), dp(7))
             setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -91,7 +96,7 @@ class MainActivity : Activity() {
         }
 
         presets.clear()
-        for ((icon, name, v) in listOf(Triple("moon", "Malam", 25), Triple("book", "Baca", 50), Triple("sun", "Terang", 100))) {
+        for ((icon, name, v) in listOf(Triple("moon", "Malam", 25), Triple("sunset", "Senja", 40), Triple("book", "Baca", 60), Triple("sun", "Terang", 100))) {
             val b = tile(name) { level = v; apply() }
             b.setPadding(0, dp(12), 0, dp(10))
             presets.add(Triple(b, icon, v))
@@ -115,7 +120,8 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(controls) }
 
         setContentView(LinearLayout(this).apply {
-            setBackgroundColor(bg)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(bg, 0xFF32183F.toInt()))
             setPadding(dp(16), dp(16), dp(32), dp(16))
             addView(sky, LinearLayout.LayoutParams(0, -1, 1f))
             addView(scroll, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = dp(24) })
@@ -125,7 +131,7 @@ class MainActivity : Activity() {
 
     private fun toggle(v: TextView, icon: String, name: String, value: String, on: Boolean) {
         v.text = "$name\n$value"
-        v.background = press(if (on) 0xFF3A2F22.toInt() else card)
+        v.background = press(if (on) 0xFF5A3148.toInt() else card)
         v.setCompoundDrawables(Icon(icon, if (on) amber else muted, dp(24)), null, null, null)
     }
 
@@ -141,7 +147,7 @@ class MainActivity : Activity() {
 
         for ((b, icon, v) in presets) {
             val on = level == v
-            b.background = press(if (on) amber else card)
+            b.background = if (on) glow(18, 0xFFFFD07A, 0xFFFF7A7A) else press(card)
             b.setTextColor(if (on) bg else ink)
             b.setCompoundDrawables(null, Icon(icon, if (on) bg else amber, dp(24)), null, null)
         }
@@ -154,7 +160,7 @@ class MainActivity : Activity() {
         label.setSpan(ImageSpan(Icon("power", fg, dp(22)), ImageSpan.ALIGN_BOTTOM), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         powerBtn.text = label
         powerBtn.setTextColor(fg)
-        powerBtn.background = press(if (on) 0xFFB8434E.toInt() else amber, 30)
+        powerBtn.background = if (on) glow(30, 0xFF7A2E62, 0xFFC9485B) else glow(30, 0xFFFFD07A, 0xFFFF6F7D)
     }
 
     private fun save() = prefs.edit().putInt("level", level)
@@ -188,98 +194,22 @@ class MainActivity : Activity() {
         refresh()
     }
 
+    private fun sync() {
+        level = prefs.getInt("level", 65)
+        refresh()
+    }
+
     @Suppress("DEPRECATION")
     override fun onWindowFocusChanged(focus: Boolean) {
         super.onWindowFocusChanged(focus)
-        if (focus) window.decorView.systemUiVisibility = 5894 // sembunyikan status dan navigasi
+        if (focus) {
+            window.decorView.systemUiVisibility = 5894 // sembunyikan status dan navigasi
+            sync() // level bisa berubah dari notifikasi
+        }
     }
 
     override fun onResume() {
-        super.onResume(); refresh()
+        super.onResume(); sync()
         if (DimService.running) startForegroundService(service().putExtra("keep", true))
-    }
-
-    private fun mix(a: Long, b: Long, t: Float): Int {
-        val x = a.toInt()
-        val y = b.toInt()
-        fun ch(s: Int) = (((x shr s) and 255) + (((y shr s) and 255) - ((x shr s) and 255)) * t).toInt()
-        return Color.rgb(ch(16), ch(8), ch(0))
-    }
-
-    private fun blend(night: Long, dusk: Long, day: Long, t: Float) =
-        if (t < 0.5f) mix(night, dusk, t * 2) else mix(dusk, day, t * 2 - 1)
-
-    // langit: geser naik untuk terang, turun untuk gelap
-    inner class Sky(c: Context) : View(c) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private var startY = 0f
-        private var startLevel = 0
-
-        override fun onDraw(c: Canvas) {
-            val w = width.toFloat()
-            val h = height.toFloat()
-            val t = (level - 10) / 90f
-            val round = dp(28).toFloat()
-            c.save()
-            c.clipPath(Path().apply { addRoundRect(0f, 0f, w, h, round, round, Path.Direction.CW) })
-
-            p.shader = LinearGradient(0f, 0f, 0f, h,
-                blend(0xFF080B1E, 0xFF3B3F8C, 0xFF2F7CF6, t),
-                blend(0xFF232A63, 0xFFF28C62, 0xFFBFE4FF, t), Shader.TileMode.CLAMP)
-            c.drawRect(0f, 0f, w, h, p)
-            p.shader = null
-
-            // bintang memudar saat makin terang
-            p.color = Color.argb(((1 - t * 2).coerceIn(0f, 1f) * 220).toInt(), 255, 255, 255)
-            for (i in 1..28) c.drawCircle(w * ((i * 0.618f) % 1f), h * 0.65f * ((i * 0.367f) % 1f),
-                dp(1) * (if (i % 5 == 0) 1.8f else 1f), p)
-
-            // matahari, berubah jadi bulan saat gelap
-            val x = w * 0.68f
-            val y = h * (0.66f - 0.44f * t)
-            val r = minOf(w, h) * 0.11f
-            if (level < 35) {
-                val moon = Path().apply { addCircle(x, y, r, Path.Direction.CW) }
-                moon.op(Path().apply { addCircle(x + r * 0.55f, y - r * 0.4f, r * 0.9f, Path.Direction.CW) },
-                    Path.Op.DIFFERENCE)
-                p.color = 0xFFF4F1D0.toInt()
-                c.drawPath(moon, p)
-            } else {
-                p.color = mix(0xFFFFA040, 0xFFFFF3B0, t)
-                p.alpha = 60; c.drawCircle(x, y, r * 1.6f, p)
-                p.alpha = 255; c.drawCircle(x, y, r, p)
-            }
-
-            fun hill(base: Float, peak: Float, color: Int) {
-                p.color = color
-                c.drawPath(Path().apply {
-                    moveTo(0f, h * base); quadTo(w * peak, h * (base - 0.22f), w, h * base)
-                    lineTo(w, h); lineTo(0f, h); close()
-                }, p)
-            }
-            hill(0.82f, 0.25f, mix(0xFF141939, 0xFF3D8C6E, t))
-            hill(0.91f, 0.75f, mix(0xFF0A0D24, 0xFF286650, t))
-            if (warm) c.drawColor(0x30FF8A00)
-
-            p.color = Color.WHITE
-            p.setShadowLayer(dp(6).toFloat(), 0f, dp(2).toFloat(), 0x66000000)
-            p.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            p.textSize = h * 0.17f
-            c.drawText("$level%", dp(24).toFloat(), h * 0.21f, p)
-            p.typeface = Typeface.DEFAULT
-            p.textSize = dp(13).toFloat()
-            c.drawText("Geser naik atau turun", dp(24).toFloat(), h - dp(18), p)
-            p.clearShadowLayer()
-            c.restore()
-        }
-
-        override fun onTouchEvent(e: MotionEvent): Boolean {
-            if (e.action == MotionEvent.ACTION_DOWN) { startY = e.y; startLevel = level }
-            if (e.action == MotionEvent.ACTION_MOVE) {
-                val next = (startLevel + (startY - e.y) / height * 120).toInt().coerceIn(10, 100)
-                if (next != level) { level = next; apply() }
-            }
-            return true
-        }
     }
 }

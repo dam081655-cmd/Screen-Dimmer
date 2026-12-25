@@ -35,6 +35,12 @@ class Icon(private val kind: String, private val color: Int, size: Int) : Drawab
                 line()
                 repeat(8) { c.drawLine(12f, 2f, 12f, 4f, p); c.rotate(45f, 12f, 12f) }
             }
+            "sunset" -> {
+                fill(); c.drawArc(RectF(6f, 9f, 18f, 21f), 180f, 180f, true, p)
+                line()
+                c.drawLine(2f, 15f, 22f, 15f, p); c.drawLine(6f, 20f, 18f, 20f, p)
+                c.drawLine(12f, 3f, 12f, 5f, p); c.drawLine(4f, 7f, 6f, 9f, p); c.drawLine(20f, 7f, 18f, 9f, p)
+            }
             "book" -> {
                 line()
                 c.drawPath(Path().apply {

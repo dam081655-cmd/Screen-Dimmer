@@ -14,6 +14,7 @@ class DimService : Service() {
     private var shade: View? = null
     private var manager: WindowManager? = null
     private val handler = Handler(Looper.getMainLooper())
+    private val shrink = Handler(Looper.getMainLooper())
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
         if (i == null || i.action == "STOP") { stopSelf(); return START_NOT_STICKY }
@@ -24,21 +25,16 @@ class DimService : Service() {
         }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("dim", "Screen Dimmer", NotificationManager.IMPORTANCE_LOW))
-        val stop = PendingIntent.getService(this, 0,
-            Intent(this, DimService::class.java).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE)
-        val pause = PendingIntent.getService(this, 1,
-            Intent(this, DimService::class.java).setAction("PAUSE"), PendingIntent.FLAG_IMMUTABLE)
-        startForeground(1, Notification.Builder(this, "dim")
-            .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("Screen Dimmer aktif")
-            .setContentText("Ketuk untuk mematikan")
-            .setContentIntent(stop)
-            .addAction(Notification.Action.Builder(null, "Jeda 8 detik (screenshot)", pause).build())
-            .build())
-
+        val prefs = getSharedPreferences("s", MODE_PRIVATE)
+        val set = i.action == "SET" // ditekan dari notifikasi
         val level = i.getIntExtra("level", 65)
+        if (set) prefs.edit().putInt("level", level).apply()
+        startForeground(1, Notif.build(this, level, set))
+        shrink.removeCallbacksAndMessages(null)
+        if (set) shrink.postDelayed({ nm.notify(1, Notif.build(this, level)) }, 350)
+
         val dim = (100 - level) / 90f
-        val tint = if (i.getBooleanExtra("warm", false)) 0.18f else 0f
+        val tint = if (if (set) prefs.getBoolean("warm", false) else i.getBooleanExtra("warm", false)) 0.18f else 0f
         val a = 1 - (1 - dim) * (1 - tint)
         val k = if (a > 0) tint / a else 0f
         // ukuran dilebihkan supaya tetap penuh saat layar diputar
@@ -68,7 +64,7 @@ class DimService : Service() {
         running = true
 
         // timer tidak diulang kalau cuma kembali membuka aplikasi
-        if (!i.getBooleanExtra("keep", false)) {
+        if (!set && !i.getBooleanExtra("keep", false)) {
             handler.removeCallbacksAndMessages(null)
             view.visibility = View.VISIBLE
             val minutes = i.getIntExtra("minutes", 0)
@@ -79,6 +75,7 @@ class DimService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        shrink.removeCallbacksAndMessages(null)
         remove()
         shade = null
         running = false
