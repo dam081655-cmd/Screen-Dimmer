@@ -20,8 +20,6 @@ object Notif {
     private val WTRACKS = intArrayOf(R.id.wt1, R.id.wt2, R.id.wt3, R.id.wt4, R.id.wt5,
         R.id.wt6, R.id.wt7, R.id.wt8, R.id.wt9, R.id.wt10)
     private var scale = 3f // ikut kerapatan layar supaya tajam
-    private val FRAMES = intArrayOf(R.id.f1, R.id.f2, R.id.f3, R.id.f4)
-    private val SPARKS = intArrayOf(R.id.g1, R.id.g2, R.id.g3, R.id.g4)
     private val cache = HashMap<String, Bitmap>()
 
     private fun act(c: Context, code: Int, action: String, key: String = "level", value: Int = 0) =
@@ -132,56 +130,15 @@ object Notif {
         p.shader = LinearGradient(0f, 0f, 0f, 44f, top, low, Shader.TileMode.CLAMP)
         drawRect(0f, 0f, 360f, 44f, p)
         p.shader = null
-        p.color = if (night) 0xFFF4F1D8.toInt() else 0xFFFFE08A.toInt()
-        val sunY = if (night) 15f else 38f - 26f * t
-        drawCircle(232f, sunY, 10f, p)
-        if (night) { p.color = top; drawCircle(237f, sunY - 4, 8f, p) }
+        if (night) {
+            p.color = 0xCCFFFFFF.toInt()
+            for (i in 0..6) drawCircle(130f + i * 22f, 7f + i * 11 % 23, 1f, p)
+        }
         p.color = 0x992A1450.toInt()
         drawPath(Path().apply {
             moveTo(0f, 44f); lineTo(0f, 34f); lineTo(90f, 30f); lineTo(160f, 39f)
             lineTo(210f, 40f); lineTo(270f, 26f); lineTo(360f, 37f); lineTo(360f, 44f); close()
         }, p)
-    }
-
-    // lapisan bergerak di atas banner, resolusi kecil supaya hemat memori
-    private fun frame(level: Int, k: Int): Bitmap {
-        val t = (level - 10) / 90f
-        val night = t < 0.3f
-        val sunY = if (night) 15f else 38f - 26f * t
-        val b = Bitmap.createBitmap(540, 66, Bitmap.Config.ARGB_8888)
-        val c = Canvas(b)
-        c.scale(1.5f, 1.5f)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.5f
-        p.color = Color.argb(150 - k * 32, 255, 240, 190)
-        c.drawCircle(232f, sunY, 12f + k * 2f, p)
-        if (night) {
-            p.style = Paint.Style.FILL
-            listOf(135f, 165f, 195f, 258f, 280f, 215f).forEachIndexed { i, x ->
-                val step = (i + k) % 4
-                p.color = Color.argb(80 + step * 55, 255, 255, 255)
-                c.drawCircle(x, 7f + i * 11 % 23, 0.8f + step * 0.3f, p)
-            }
-        } else {
-            p.color = 0xDD2A1636.toInt()
-            for ((x, y) in listOf(180f to 14f, 202f to 22f)) {
-                val bx = x + k * 3f
-                val wing = y + if (k % 2 == 0) -3f else 2f
-                c.drawLine(bx - 5, wing, bx, y, p)
-                c.drawLine(bx, y, bx + 5, wing, p)
-            }
-        }
-        return b
-    }
-
-    // matahari kecil berputar di notifikasi ringkas
-    private fun spark(k: Int) = cached("s.$k", 12, 12) { p ->
-        p.color = 0xFFFFD98A.toInt()
-        p.strokeWidth = 1f
-        drawCircle(6f, 6f, 2.5f, p)
-        rotate(k * 11.25f, 6f, 6f)
-        repeat(8) { drawLine(6f, 0.5f, 6f, 2f, p); rotate(45f, 6f, 6f) }
     }
 
     fun build(c: Context, level: Int, pop: Boolean = false): Notification {
@@ -228,8 +185,10 @@ object Notif {
         big.setImageViewBitmap(R.id.banner, banner(level))
         big.setTextViewText(R.id.btitle, "$level%")
         big.setTextViewText(R.id.bmood, mood)
-        FRAMES.forEachIndexed { k, id -> big.setImageViewBitmap(id, frame(level, k)) }
-        SPARKS.forEachIndexed { k, id -> small.setImageViewBitmap(id, spark(k)) }
+        val night = level < 37
+        big.setViewVisibility(R.id.sun, if (night) android.view.View.GONE else android.view.View.VISIBLE)
+        big.setViewVisibility(R.id.moon, if (night) android.view.View.VISIBLE else android.view.View.GONE)
+        big.setViewVisibility(R.id.star, if (night) android.view.View.VISIBLE else android.view.View.GONE)
         listOf(Triple(R.id.p1, "moon" to "Malam", 25), Triple(R.id.p2, "sunset" to "Senja", 40),
             Triple(R.id.p3, "book" to "Baca", 60), Triple(R.id.p4, "sun" to "Terang", 100))
             .forEachIndexed { n, (id, look, v) ->

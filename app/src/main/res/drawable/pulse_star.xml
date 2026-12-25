@@ -1,0 +1,5 @@
+<scale xmlns:android="http://schemas.android.com/apk/res/android" android:scaleWidth="55%" android:scaleHeight="55%" android:scaleGravity="center">
+<vector  android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+<path android:fillColor="#FFFFFFFF" android:pathData="M12,2Q13,11 22,12Q13,13 12,22Q11,13 2,12Q11,11 12,2z"/>
+</vector>
+</scale>

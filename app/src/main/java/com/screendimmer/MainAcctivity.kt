@@ -6,6 +6,11 @@ import android.animation.AnimatorListenerAdapter
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.app.Activity
+import android.text.TextPaint
+import android.text.style.CharacterStyle
+import android.view.animation.LinearInterpolator
+import kotlin.math.PI
+import kotlin.math.sin
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -60,7 +65,37 @@ class MainActivity : Activity() {
             .setInterpolator(DecelerateInterpolator()).start()
     }
 
+    // huruf melompat bergelombang
+    private fun hop(v: TextView) {
+        if (!ValueAnimator.areAnimatorsEnabled()) return
+        (v.tag as? ValueAnimator)?.cancel()
+        val base = SpannableString(v.text)
+        base.getSpans(0, base.length, Lift::class.java).forEach { base.removeSpan(it) }
+        val amp = v.textSize * 0.4f
+        v.tag = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 520
+            interpolator = LinearInterpolator()
+            addUpdateListener { a ->
+                val t = a.animatedValue as Float
+                val s = SpannableString(base)
+                for (i in 0 until base.length) {
+                    val k = (t * (base.length + 6) - i) / 6f
+                    if (k > 0f && k < 1f) s.setSpan(Lift((-amp * sin(k * PI)).toInt()), i, i + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                v.text = s
+            }
+            start()
+        }
+    }
+
+    private fun bouncy(v: View) = v.setOnTouchListener { view, e ->
+        if (e.action == MotionEvent.ACTION_DOWN) spring(view, to = 1.06f)
+        else if (e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL) spring(view)
+        false
+    }
+
     private fun swap(v: TextView, s: CharSequence) {
+        (v.tag as? ValueAnimator)?.cancel()
         val changed = v.text.isNotEmpty() && v.text.toString() != s.toString()
         v.text = s
         if (changed) spring(v, from = 1.08f)
@@ -152,12 +187,8 @@ class MainActivity : Activity() {
     private fun tile(s: String, sound: String? = "tap", tap: () -> Unit) = text(s, 14f).apply {
         compoundDrawablePadding = dp(6)
         isSoundEffectsEnabled = false
-        setOnClickListener { v -> sound?.let { Sound.play(context, it) }; sweep(v); tap() }
-        setOnTouchListener { v, e ->
-            if (e.action == MotionEvent.ACTION_DOWN) spring(v, to = 1.04f)
-            else if (e.action == MotionEvent.ACTION_UP || e.action == MotionEvent.ACTION_CANCEL) spring(v)
-            false
-        }
+        setOnClickListener { v -> sound?.let { Sound.play(context, it) }; sweep(v); tap(); hop(v as TextView) }
+        bouncy(this)
     }
 
     private fun row(views: List<View>) = LinearLayout(this).apply {
@@ -176,6 +207,7 @@ class MainActivity : Activity() {
         soundBtn = text("", 12f).apply {
             setPadding(dp(12), dp(7), dp(12), dp(7))
             isSoundEffectsEnabled = false
+            bouncy(this)
             setOnClickListener {
                 prefs.edit().putBoolean("sound", !prefs.getBoolean("sound", true)).apply()
                 Sound.play(context, "pick")
@@ -183,13 +215,18 @@ class MainActivity : Activity() {
                 if (prefs.getBoolean("sound", true) && audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0)
                     toast("Volume media masih 0, naikkan dulu")
                 refresh()
+                hop(it as TextView)
             }
         }
+        bouncy(status)
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(text("Screen Dimmer", 21f).apply {
                 typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.START
                 shine(this)
+                bouncy(this)
+                isSoundEffectsEnabled = false
+                setOnClickListener { Sound.play(context, "pick"); hop(it as TextView) }
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(soundBtn, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) })
             addView(status)
@@ -378,7 +415,7 @@ class WarmBar(context: Context, private val value: () -> Int,
         p.color = 0xFFFF8A1E.toInt()
         canvas.drawCircle(x, mid, h * 0.14f, p)
         p.color = Color.WHITE
-        p.textSize = 13 * d
+        p.textSize = (if (touching) 16 else 13) * d // teks membesar saat disentuh
         p.textAlign = if (v < 50) Paint.Align.RIGHT else Paint.Align.LEFT
         p.setShadowLayer(4 * d, 0f, d, 0xAA000000.toInt())
         canvas.drawText(if (v > 0) "Kehangatan $v%" else "Geser untuk hangat",
@@ -396,4 +433,9 @@ class WarmBar(context: Context, private val value: () -> Int,
         invalidate()
         return true
     }
+}
+
+// menggeser satu huruf tanpa mengubah tata letak
+private class Lift(private val y: Int) : CharacterStyle() {
+    override fun updateDrawState(tp: TextPaint) { tp.baselineShift += y }
 }
