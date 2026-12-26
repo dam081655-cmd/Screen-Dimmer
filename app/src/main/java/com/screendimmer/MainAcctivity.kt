@@ -333,7 +333,6 @@ class MainActivity : Activity() {
             addView(historyBtn, LinearLayout.LayoutParams(dp(104), -1).apply { leftMargin = dp(10) })
         }
 
-        val presetRow = row(presets.map { it.first })
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
             // ruang supaya tombol yang terangkat tidak terpotong
@@ -341,11 +340,10 @@ class MainActivity : Activity() {
             clipChildren = false; clipToPadding = false
             fun add(v: View, h: Int) = addView(v, LinearLayout.LayoutParams(-1, h).apply { topMargin = dp(10) })
             add(header, -2)
-            if (tall) add(powerRow, dp(52))
-            add(presetRow, dp(70))
+            add(row(presets.map { it.first }), dp(70))
             add(row(listOf(warmBtn, timerBtn)), dp(58))
             add(warmBar, dp(46))
-            if (!tall) add(powerRow, dp(52))
+            add(powerRow, dp(52))
         }
 
         val pad = if (tall) intArrayOf(12, 12, 12, 8) else intArrayOf(16, 16, 32, 16)
@@ -364,19 +362,20 @@ class MainActivity : Activity() {
                 insets
             }
             if (tall) {
-                // satu halaman yang bisa digulir: langit di atas, tombol di bawahnya
+                addView(sky, LinearLayout.LayoutParams(-1, 0, 1f))
+                // tombol tetap sama; ruang kosong di bawah supaya scrollbar bisa digeser
                 val page = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    val high = (resources.displayMetrics.heightPixels * 0.65f).toInt()
-                    addView(sky, LinearLayout.LayoutParams(-1, high))
-                    addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                    setPadding(0, 0, dp(10), 0)
+                    addView(controls, LinearLayout.LayoutParams(-1, -2))
+                    addView(View(context), LinearLayout.LayoutParams(-1, dp(80)))
                 }
-                // usapan di langit tetap untuk mengatur kecerahan, bukan menggulir
-                sky.setOnTouchListener { v, _ -> v.parent.requestDisallowInterceptTouchEvent(true); false }
-                addView(ThumbScroll(context).apply { addView(page) }, LinearLayout.LayoutParams(-1, -1))
+                clipToPadding = false
+                addView(ThumbScroll(context).apply { addView(page) },
+                    LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8); rightMargin = -dp(10) })
             } else {
                 addView(sky, LinearLayout.LayoutParams(0, -1, 1f))
-                val scroll = ScrollView(context).apply { isFillViewport = true; addView(controls) }
+                val scroll = ScrollView(context).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(controls) }
                 addView(scroll, LinearLayout.LayoutParams(0, -1, 1f).apply { leftMargin = dp(24) })
             }
         }
@@ -773,76 +772,81 @@ class WarmBar(context: Context, private val value: () -> Int,
     }
 }
 
-// Pegangan gulir di kanan: muncul saat digulir, bisa ditarik, mengembang saat dipencet.
+// Scrollbar di kanan dengan jalurnya. Dipencet: batang mengembang selebar jalur, warna tetap.
 private class ThumbScroll(c: Context) : ScrollView(c) {
     private val d = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var shown = 0f // 0 hilang, 1 tampak
-    private var grow = 0f // 0 kecil, 1 mengembang
+    private val long = 48 * d
     private var held = false
     private var grab = 0f
-    private var fader: ValueAnimator? = null
-    private var grower: ValueAnimator? = null
-    private val hide = Runnable { fader = move(shown, 0f) { shown = it } }
+    private var grow = 0f // 0 ramping, 1 selebar jalur
+    private var mover: ValueAnimator? = null
 
-    init { isVerticalScrollBarEnabled = false }
+    init {
+        isVerticalScrollBarEnabled = false
+        overScrollMode = View.OVER_SCROLL_NEVER
+    }
 
-    private fun move(from: Float, to: Float, set: (Float) -> Unit) = ValueAnimator.ofFloat(from, to).apply {
-        duration = 200
-        addUpdateListener { set(it.animatedValue as Float); invalidate() }
-        start()
+    // isi setinggi area ini, jadi susunan tombol sama seperti sebelumnya
+    override fun onMeasure(w: Int, h: Int) {
+        val controls = (getChildAt(0) as ViewGroup).getChildAt(0)
+        val high = MeasureSpec.getSize(h)
+        if (controls.minimumHeight != high) controls.minimumHeight = high
+        super.onMeasure(w, h)
     }
 
     private fun range() = ((getChildAt(0)?.height ?: 0) - height).coerceAtLeast(0)
-    private fun thumbTop() = (height - 64 * d) * scrollY.coerceIn(0, range()) / range().coerceAtLeast(1)
+    private fun track() = (height - long - 4 * d).coerceAtLeast(1f)
+    private fun thumbTop() = 2 * d + track() * scrollY.coerceIn(0, range()) / range().coerceAtLeast(1)
 
-    private fun show() {
-        removeCallbacks(hide)
-        fader?.cancel()
-        shown = 1f
-        if (!held) postDelayed(hide, 1500)
-        invalidate()
-    }
-
-    override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
-        super.onScrollChanged(l, t, oldl, oldt)
-        show()
+    private fun pill(canvas: Canvas, color: Int, width: Float, top: Float, bottom: Float) {
+        val mid = this.width - 8 * d
+        paint.color = color
+        canvas.drawRoundRect(mid - width / 2, top, mid + width / 2, bottom, width / 2, width / 2, paint)
     }
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
-        if (shown <= 0f || range() == 0) return
-        val w = (5 + 9 * grow) * d
-        val h = (64 + 16 * grow) * d
-        val y = scrollY + thumbTop() * (height - h) / (height - 64 * d)
-        paint.color = Color.argb((shown * (180 + 75 * grow)).toInt(), 255, 193, 94)
-        canvas.drawRoundRect(width - w, y, width.toFloat(), y + h, w / 2, w / 2, paint)
+        val y = scrollY + thumbTop()
+        pill(canvas, 0x40FFFFFF, 14 * d, scrollY.toFloat(), (scrollY + height).toFloat()) // jalur
+        val w = (6 + 6 * grow) * d
+        pill(canvas, 0xFF8B3FE8.toInt(), w, y, y + long)
+        pill(canvas, 0x66FFFFFF, w / 4, y + 6 * d, y + long - 6 * d) // kilau 3D
     }
 
-    private fun onThumb(e: MotionEvent) = shown > 0f && range() > 0 && e.x > width - 36 * d &&
-        e.y > thumbTop() - 16 * d && e.y < thumbTop() + 80 * d
+    private fun swell(to: Float) {
+        mover?.cancel()
+        mover = ValueAnimator.ofFloat(grow, to).apply {
+            duration = 160
+            addUpdateListener { grow = it.animatedValue as Float; invalidate() }
+            start()
+        }
+    }
+
+    private fun onTrack(e: MotionEvent) = e.x > width - 24 * d
 
     override fun onInterceptTouchEvent(e: MotionEvent) =
-        (e.actionMasked == MotionEvent.ACTION_DOWN && onThumb(e)) || super.onInterceptTouchEvent(e)
+        (e.actionMasked == MotionEvent.ACTION_DOWN && onTrack(e)) || super.onInterceptTouchEvent(e)
+
+    private fun drag(y: Float) =
+        scrollTo(0, ((y - grab - 2 * d) / track() * range()).roundToInt().coerceIn(0, range()))
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN && onThumb(e)) {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && onTrack(e)) {
             held = true
-            grab = e.y - thumbTop()
             fling(0) // hentikan luncuran
-            show()
-            grower?.cancel()
-            grower = move(grow, 1f) { grow = it }
+            val top = thumbTop()
+            // dipencet di luar batang: batang pindah ke jari
+            grab = if (e.y in top..(top + long)) e.y - top else long / 2
+            drag(e.y)
+            swell(1f)
             return true
         }
         if (!held) return super.onTouchEvent(e)
-        if (e.actionMasked == MotionEvent.ACTION_MOVE)
-            scrollTo(0, ((e.y - grab) / (height - 64 * d) * range()).roundToInt().coerceIn(0, range()))
+        if (e.actionMasked == MotionEvent.ACTION_MOVE) drag(e.y)
         else if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
             held = false
-            grower?.cancel()
-            grower = move(grow, 0f) { grow = it }
-            show()
+            swell(0f)
         }
         return true
     }
