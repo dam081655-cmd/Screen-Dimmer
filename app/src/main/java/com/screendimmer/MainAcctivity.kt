@@ -485,7 +485,8 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
         val tall = (resources.displayMetrics.heightPixels - dp(220)).coerceIn(dp(80), dp(320))
-        box.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(list) },
+        list.setPadding(0, 0, dp(18), 0) // ruang untuk scrollbar
+        box.addView(ThumbScroll(this, false).apply { addView(list) },
             LinearLayout.LayoutParams(-1, tall).apply { topMargin = dp(6) })
 
         // hapus juga minta ditekan dua kali
@@ -774,7 +775,7 @@ class WarmBar(context: Context, private val value: () -> Int,
 
 // Scrollbar tipis di kanan, jalurnya pas selebar batang. Dipencet: keduanya mengembang, warna tetap.
 // Hanya ada saat aplikasi layar penuh dan tidak landscape.
-private class ThumbScroll(c: Context) : ScrollView(c) {
+private class ThumbScroll(c: Context, private val fill: Boolean = true) : ScrollView(c) {
     private val d = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val long = 40 * d
@@ -790,6 +791,7 @@ private class ThumbScroll(c: Context) : ScrollView(c) {
 
     // isi setinggi area ini, jadi susunan tombol sama seperti sebelumnya
     override fun onMeasure(w: Int, h: Int) {
+        if (!fill) return super.onMeasure(w, h)
         val controls = (getChildAt(0) as ViewGroup).getChildAt(0)
         val high = MeasureSpec.getSize(h)
         if (controls.minimumHeight != high) controls.minimumHeight = high
