@@ -485,7 +485,7 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
         val tall = (resources.displayMetrics.heightPixels - dp(220)).coerceIn(dp(80), dp(320))
-        box.addView(ScrollView(this).apply { addView(list) },
+        box.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(list) },
             LinearLayout.LayoutParams(-1, tall).apply { topMargin = dp(6) })
 
         // hapus juga minta ditekan dua kali
@@ -772,11 +772,12 @@ class WarmBar(context: Context, private val value: () -> Int,
     }
 }
 
-// Scrollbar di kanan dengan jalurnya. Dipencet: batang mengembang selebar jalur, warna tetap.
+// Scrollbar tipis di kanan, jalurnya pas selebar batang. Dipencet: keduanya mengembang, warna tetap.
+// Hanya ada saat aplikasi layar penuh dan tidak landscape.
 private class ThumbScroll(c: Context) : ScrollView(c) {
     private val d = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val long = 48 * d
+    private val long = 40 * d
     private var held = false
     private var grab = 0f
     private var grow = 0f // 0 ramping, 1 selebar jalur
@@ -805,13 +806,18 @@ private class ThumbScroll(c: Context) : ScrollView(c) {
         canvas.drawRoundRect(mid - width / 2, top, mid + width / 2, bottom, width / 2, width / 2, paint)
     }
 
+    // tidak landscape, dan bukan split screen atau jendela melayang
+    private fun allowed() = rootView.height > rootView.width &&
+        resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE &&
+        !(Build.VERSION.SDK_INT >= 24 && (context as? Activity)?.isInMultiWindowMode == true)
+
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
+        if (!allowed()) return
         val y = scrollY + thumbTop()
-        pill(canvas, 0x40FFFFFF, 14 * d, scrollY.toFloat(), (scrollY + height).toFloat()) // jalur
-        val w = (6 + 6 * grow) * d
+        val w = (3 + 7 * grow) * d
+        pill(canvas, 0x33FFFFFF, w, scrollY.toFloat(), (scrollY + height).toFloat()) // jalur
         pill(canvas, 0xFF8B3FE8.toInt(), w, y, y + long)
-        pill(canvas, 0x66FFFFFF, w / 4, y + 6 * d, y + long - 6 * d) // kilau 3D
     }
 
     private fun swell(to: Float) {
@@ -823,7 +829,7 @@ private class ThumbScroll(c: Context) : ScrollView(c) {
         }
     }
 
-    private fun onTrack(e: MotionEvent) = e.x > width - 24 * d
+    private fun onTrack(e: MotionEvent) = allowed() && e.x > width - 24 * d
 
     override fun onInterceptTouchEvent(e: MotionEvent) =
         (e.actionMasked == MotionEvent.ACTION_DOWN && onTrack(e)) || super.onInterceptTouchEvent(e)
